@@ -52,48 +52,21 @@ import org.jetbrains.skia.Data
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.svg.SVGDOM
 import java.awt.Dimension
-
+import org.pcl_je.ui.components.Button
+import org.pcl_je.ui.components.RippleBox
+import org.pcl_je.ui.graphics.svgStringToPainter
+import org.pcl_je.ui.navigation.PclTab
+import org.pcl_je.ui.pages.DownloadPage
+import org.pcl_je.ui.pages.LaunchPage
+import org.pcl_je.ui.pages.SettingsPage
+import org.pcl_je.ui.pages.ToolsPage
+import org.pcl_je.ui.theme.backgroundBrush
+import org.pcl_je.ui.theme.boxColor
+import org.pcl_je.ui.theme.longMaoBlue
+import org.pcl_je.ui.theme.titleColor
+import org.pcl_je.ui.theme.white
 
 var selectedTab = mutableStateOf(PclTab.LAUNCH)
-val longMaoBlue = Color(0xFF_2A_80_E3)
-val longMaoGray = Color(0xFF_27282E)
-val white = Color(0xFF_FFFFFF)
-
-val backgroundColor: Array<Color> = arrayOf(Color(0xFF_021127),Color(0xFF_0C1422),Color(0xFF_050832))
-val titleColor = longMaoBlue
-val boxColor = longMaoGray
-val textColor = white
-
-val backgroundBrush : Brush =  Brush.linearGradient(
-    colorStops = arrayOf(
-        0.0f to backgroundColor[0],   // 右上
-        0.5f to backgroundColor[1],     // 中间
-        1.0f to backgroundColor[2]  // 左下
-    ),
-    start = Offset(Float.POSITIVE_INFINITY, 0f),   // 右上角
-    end   = Offset(0f, Float.POSITIVE_INFINITY)    // 左下角
-)
-
-fun svgStringToPainter(svg: String, width: Float = 24f, height: Float = 24f): Painter {
-    val svgDom = SVGDOM(Data.makeFromBytes(svg.encodeToByteArray()))
-
-    svgDom.setContainerSize(width, height)
-
-    svgDom.root?.let { root ->
-        if (root.viewBox == null) {
-            root.viewBox = Rect.makeXYWH(0f, 0f, width, height)
-        }
-    }
-
-    return object : Painter() {
-        override val intrinsicSize: Size = Size(width, height)
-        override fun DrawScope.onDraw() {
-            drawIntoCanvas { canvas ->
-                svgDom.render(canvas.skiaCanvas)
-            }
-        }
-    }
-}
 
 fun main() = application {
 
@@ -340,58 +313,5 @@ fun main() = application {
 
             }
         }
-    }
-}
-
-
-@Composable
-fun ToolsPage() {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Button(
-            onClick = {},
-            text = "Button4",
-            width = 100.dp,
-            height = 60.dp,
-            modifier = Modifier.align(Alignment.Center)
-        )
-    }
-}
-
-@Composable
-fun SettingsPage() {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Button(
-            onClick = {},
-            text = "Button3",
-            width = 100.dp,
-            height = 60.dp,
-            modifier = Modifier.align(Alignment.Center)
-        )
-    }
-}
-
-@Composable
-fun DownloadPage() {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Button(
-            onClick = {},
-            text = "Button2",
-            width = 100.dp,
-            height = 60.dp,
-            modifier = Modifier.align(Alignment.Center)
-        )
-    }
-}
-
-@Composable
-fun LaunchPage() {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Button(
-            onClick = {},
-            text = "Button1",
-            width = 100.dp,
-            height = 60.dp,
-            modifier = Modifier.align(Alignment.Center)
-        )
     }
 }

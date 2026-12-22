@@ -1,4 +1,4 @@
-package org.pcl_je
+package org.pcl_je.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
-
+import org.pcl_je.ui.graphics.svgStringToPainter
 
 /**
  * @param modifier   width 和 height  modifier 在此没有实际作用，定义宽高请使用 width 和 height
@@ -129,12 +129,4 @@ fun Button(
             )
         }
     }
-}
-
-
-enum class PclTab(val title: String) {
-    LAUNCH("启动"),
-    DOWNLOAD("下载"),
-    SETTINGS("设置"),
-    TOOLS("工具")
 }

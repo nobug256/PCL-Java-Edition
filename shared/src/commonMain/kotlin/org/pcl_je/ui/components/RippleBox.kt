@@ -1,4 +1,4 @@
-package org.pcl_je
+package org.pcl_je.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
