@@ -20,3 +20,10 @@ fun DownloadPage() {
         )
     }
 }
+
+@Composable
+fun DownloadPageSideBar() {
+    Box(modifier = Modifier.fillMaxSize()) {
+
+    }
+}

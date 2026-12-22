@@ -52,21 +52,12 @@ import org.jetbrains.skia.Data
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.svg.SVGDOM
 import java.awt.Dimension
-import org.pcl_je.ui.components.Button
-import org.pcl_je.ui.components.RippleBox
-import org.pcl_je.ui.graphics.svgStringToPainter
-import org.pcl_je.ui.navigation.PclTab
-import org.pcl_je.ui.pages.DownloadPage
-import org.pcl_je.ui.pages.LaunchPage
-import org.pcl_je.ui.pages.SettingsPage
-import org.pcl_je.ui.pages.ToolsPage
-import org.pcl_je.ui.theme.backgroundBrush
-import org.pcl_je.ui.theme.boxColor
-import org.pcl_je.ui.theme.longMaoBlue
-import org.pcl_je.ui.theme.titleColor
-import org.pcl_je.ui.theme.white
+import org.pcl_je.ui.components.*
+import org.pcl_je.ui.graphics.*
+import org.pcl_je.ui.navigation.*
+import org.pcl_je.ui.pages.*
+import org.pcl_je.ui.theme.*
 
-var selectedTab = mutableStateOf(PclTab.LAUNCH)
 
 fun main() = application {
 
@@ -262,7 +253,6 @@ fun main() = application {
                                 PclTab.TOOLS    -> 120.dp
                             }
 
-                            // 2. 宽度动画
                             val widthAnim = remember { Animatable(300.dp, Dp.VectorConverter) }
                             LaunchedEffect(targetWidth) {
                                 widthAnim.animateTo(
@@ -270,17 +260,14 @@ fun main() = application {
                                     animationSpec = tween(220, easing = EaseInOutExpo)
                                 )
                             }
-
-                            // 3. 内容区：left padding 跟动画宽度走，内容会"被侧边栏推着走"
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(start = widthAnim.value)   // ← 用动画值，不是 targetWidth
+                                    .padding(start = widthAnim.value)
                             ) {
                                 AnimatedContent(
                                     targetState = selectedTab,
                                     transitionSpec = {
-                                        // 新页面从侧边栏后面滑出来（左→右），旧页面往右退场
                                         (slideInVertically { -it / 5 } + fadeIn(tween(120))) togetherWith
                                                 (slideOutVertically { it / 5 } + fadeOut(tween(120)))
                                     },
@@ -295,22 +282,31 @@ fun main() = application {
                                 }
                             }
 
-                            // 4. 侧边栏画在内容之上（覆盖内容左边缘，形成"从背后探出"的视觉）
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .width(widthAnim.value)
                                     .background(boxColor)
                             ) {
-                                // sideBar content
+                                AnimatedContent(
+                                    targetState = selectedTab,
+                                    transitionSpec = {
+                                        (slideInHorizontally { -it / 5 } + fadeIn(tween(120))) togetherWith
+                                                (slideOutVertically { it / 5 } + fadeOut(tween(120)))
+                                    },
+                                    label = "page"
+                                ) { tab ->
+                                    when (tab) {
+                                        PclTab.LAUNCH -> LaunchPageSideBar()
+                                        PclTab.DOWNLOAD -> DownloadPageSideBar()
+                                        PclTab.SETTINGS -> SettingsPageSideBar()
+                                        PclTab.TOOLS -> ToolsPageSideBar()
+                                    }
+                                }
                             }
                         }
-
-
-
                     }
                 }
-
             }
         }
     }

@@ -20,3 +20,10 @@ fun LaunchPage() {
         )
     }
 }
+
+@Composable
+fun LaunchPageSideBar() {
+    Box(modifier = Modifier.fillMaxSize()) {
+
+    }
+}

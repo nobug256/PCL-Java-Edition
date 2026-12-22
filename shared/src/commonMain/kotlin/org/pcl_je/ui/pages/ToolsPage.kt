@@ -20,3 +20,10 @@ fun ToolsPage() {
         )
     }
 }
+
+@Composable
+fun ToolsPageSideBar() {
+    Box(modifier = Modifier.fillMaxSize()) {
+
+    }
+}
