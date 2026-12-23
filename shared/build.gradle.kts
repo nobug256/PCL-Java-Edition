@@ -12,6 +12,7 @@ kotlin {
             implementation("io.github.panpf.sketch4:sketch-compose:4.7.0")
             implementation("io.github.panpf.sketch4:sketch-svg:4.7.0")
             implementation("io.github.panpf.sketch4:sketch-compose-resources:4.7.0")
+            implementation("com.google.code.gson:gson:2.15.0")
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)

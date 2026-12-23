@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
@@ -28,7 +29,7 @@ import kotlin.math.hypot
 
 @Composable
 fun RippleBox(
-    onClick: () -> Unit,
+    onClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 
     backgroundColor: Color = Color.Transparent,
@@ -42,6 +43,10 @@ fun RippleBox(
     shape: Shape = CircleShape,
     hoverExpandMillis: Int = 180,
 
+    disableHoverAnimation: Boolean = false,
+    disableClickAnimation: Boolean = false,
+
+    onHover: (Float) -> Unit = {},
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -64,19 +69,25 @@ fun RippleBox(
 
     val indication = remember(pressColor) { ripple(color = pressColor) }
 
+
+    onHover.invoke(hoverProgress)
+
     Box(
         modifier = modifier
             .clip(shape)
             // 监听鼠标进入/退出，记录扩散圆心
             .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        when (event.type) {
-                            PointerEventType.Enter ->
-                                enterPosition = event.changes.firstOrNull()?.position
-                            PointerEventType.Exit ->
-                                exitPosition = event.changes.firstOrNull()?.position
+                if (!disableHoverAnimation) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            when (event.type) {
+                                PointerEventType.Enter ->
+                                    enterPosition = event.changes.firstOrNull()?.position
+
+                                PointerEventType.Exit ->
+                                    exitPosition = event.changes.firstOrNull()?.position
+                            }
                         }
                     }
                 }
@@ -85,7 +96,7 @@ fun RippleBox(
             .background(backgroundColor)
             // hover 扩散圆
             .drawBehind {
-                if (hoverProgress > 0f) {
+                if (hoverProgress > 0f && !disableHoverAnimation) {
                     val fallback = Offset(size.width / 2f, size.height / 2f)
                     val center = (if (isHovered) enterPosition else exitPosition) ?: fallback
                     val maxRadius = maxOf(
@@ -98,13 +109,13 @@ fun RippleBox(
                 }
             }
             .then(
-                if (animatedBorderColor.alpha > 0f)
+                if (animatedBorderColor.alpha > 0f && !disableHoverAnimation)
                     Modifier.border(borderWidth, animatedBorderColor, shape)
                 else Modifier
             )
             .clickable(
                 interactionSource = interactionSource,
-                indication = indication,
+                indication = if (!disableClickAnimation) indication else null,
                 onClick = onClick
             ),
         content = content

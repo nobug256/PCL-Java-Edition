@@ -29,8 +29,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.lerp
 import org.pcl_je.ui.graphics.svgStringToPainter
 
 /**
@@ -46,6 +48,7 @@ fun Button(
     modifier: Modifier = Modifier,
     text: String,
     textColor: Color = Color(0xffffffff),
+    textHoverColor: Color? = null,
     textFontSize: TextUnit = TextUnit.Unspecified,
     autoSize: TextAutoSize? = null,
     textFontStyle: FontStyle? = null,
@@ -71,7 +74,7 @@ fun Button(
     borderWidth: Dp = 1.dp,
 
     shape: Shape = RoundedCornerShape(10.dp),
-    hoverExpandMillis: Int = 180,
+    hoverExpandMillis: Int = 100,
 
     svgStr: String? = null,
     svgWidth: Float? = null,
@@ -79,6 +82,7 @@ fun Button(
     svgTintColor: Color = Color(0xffffffff),
     svgPadding: Dp = 5.dp
 ) {
+    var hoverProgress by remember { mutableFloatStateOf(0f) }
     RippleBox(
         modifier = modifier.width(if (svgWidth != null) svgWidth.dp+svgPadding+width else width).height(height),
         onClick = onClick,
@@ -89,10 +93,20 @@ fun Button(
         borderHoverColor = borderHoverColor,
         borderWidth = borderWidth,
         shape = shape,
-        hoverExpandMillis = hoverExpandMillis
+        hoverExpandMillis = hoverExpandMillis,
+        onHover = {
+            hover ->  hoverProgress = hover
+        }
     ) {
+
+        val currentTextColor = if (textHoverColor != null) {
+            lerp(textColor, textHoverColor, hoverProgress.coerceIn(0f, 1f))
+        } else {
+            textColor
+        }
+
         Text(text = text,
-            color = textColor,
+            color = currentTextColor,
             fontSize = textFontSize,
             fontWeight = textFontWeight,
             fontFamily = textFontFamily,
