@@ -3,6 +3,10 @@
 > [!NOTE]
 > 感谢你愿意改进 PCL Java Edition。本文说明开发环境、架构约束、分支与提交规范以及 PR 检查清单；开始写代码前，请先读 [命名规则](naming-conventions.md) 以及 [插件文档引导](plugin/README.md) 下的 [注解目录](plugin/annotation/README.md) 与 [组件目录](plugin/components/README.md)。
 
+> [!IMPORTANT]
+> 本仓库不允许完全由 AI 生成的代码进入仓库  
+> AI 仅允许辅助人类编码、生成doc，所有代码和doc都需要人类阅读
+
 ## 1. 开始之前
 
 - 较大的改动（新增扩展点、调整加载流程、重构 UI 宿主）请先开 issue 描述使用场景与方案，避免方向不一致。

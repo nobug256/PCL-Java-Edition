@@ -6,7 +6,7 @@
 > 目前所有界面仅为占位符，未到正式版阶段。
 
 > [!IMPORTANT]
-> 
+> 本仓库 AI 参与制作，核心部分经过 AI 优化，主体由人类编写。
 
 > [!TIP]
 > 第一次写插件？从 [插件教程](plugin/tutorial.md) 开始；需要查某个注解时看 [注解目录](plugin/annotation/README.md)，查接口 / 组件 / 加载器时看 [组件目录](plugin/components/README.md)。
