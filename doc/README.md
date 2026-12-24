@@ -1,0 +1,79 @@
+# PCL Java Edition 文档
+
+> [!WARNING]
+>
+> 项目处于快速迭代期，不保证代码结构不会出现大变动，接口不出现破坏性更改，文档不一定会一直保持正确，这些问题会尽可能的在 v1.0.0 发布后解决。
+> 目前所有界面仅为占位符，未到正式版阶段。
+
+> [!IMPORTANT]
+> 
+
+> [!TIP]
+> 第一次写插件？从 [插件教程](plugin/tutorial.md) 开始；需要查某个注解时看 [注解目录](plugin/annotation/README.md)，查接口 / 组件 / 加载器时看 [组件目录](plugin/components/README.md)。
+
+## 文档索引
+
+| 文档 | 内容 | 适合谁 |
+| --- | --- | --- |
+| [plugin/README.md](plugin/README.md) | 插件文档引导：目录结构、按任务快速检索、模块与包、设计约束 | 所有插件开发者 |
+| [plugin/tutorial.md](plugin/tutorial.md) | 插件教程：从零创建一个可运行的外部 jar 插件（模块配置、四类贡献点、自定义标题栏、打包与排查） | 插件开发者 |
+| [plugin/annotation/README.md](plugin/annotation/README.md) | 注解速查与公共规则；每个注解一篇：`PclPlugin` / `PclPage` / `PclSidebar` / `PclTitleBar` / `PclTitleBarButton` | 插件开发者 |
+| [plugin/components/README.md](plugin/components/README.md) | 组件速查；接口与作用域、描述符、注册表、生命周期、配置、加载器、`PclApp`、`DefaultTitleBar`、按钮基类、内置 ID、异常与日志 | 插件开发者 / 贡献者 |
+| [naming-conventions.md](naming-conventions.md) | 包、类、文件、注解参数、贡献点 ID、资源与配置的命名约定 | 所有贡献者 |
+| [contributing.md](contributing.md) | 开发环境、分支与提交规范、PR 检查清单、架构约束、新增扩展点的流程 | 所有贡献者 |
+
+每个目录都有各自的引导文件：`plugin/README.md`、`plugin/annotation/README.md`、`plugin/components/README.md`。
+
+## doc 目录结构
+
+```text
+doc/
+├─ README.md                  # 本文件：文档总引导
+├─ contributing.md            # 贡献指南
+├─ naming-conventions.md      # 命名规则
+└─ plugin/
+   ├─ README.md               # 插件文档引导
+   ├─ tutorial.md             # 插件教程
+   ├─ annotation/             # 注解（每个注解一篇）
+   │  ├─ README.md
+   │  ├─ PclPlugin.md
+   │  ├─ PclPage.md
+   │  ├─ PclSidebar.md
+   │  ├─ PclTitleBar.md
+   │  └─ PclTitleBarButton.md
+   └─ components/             # 组件、接口、注册表、加载器、宿主 UI
+      ├─ README.md
+      ├─ Contributions.md
+      ├─ Descriptors.md
+      ├─ PclRegistries.md
+      ├─ PluginManager.md
+      ├─ PluginConfigLoader.md
+      ├─ PluginLoader.md
+      ├─ PclApp.md
+      ├─ DefaultTitleBar.md
+      ├─ IconTitleBarButtonContribution.md
+      ├─ BuiltinContributions.md
+      └─ LoggingAndErrors.md
+```
+
+## 推荐阅读顺序
+
+1. 先读仓库根目录的 [README](../README.md)，了解项目现状、运行方式与插件系统概览。
+2. 想写插件：按 [插件教程](plugin/tutorial.md) 从零做一遍，再按需要查 [注解目录](plugin/annotation/README.md) 与 [组件目录](plugin/components/README.md)。
+3. 想改宿主或内置界面：读 [贡献指南](contributing.md) 与 [命名规则](naming-conventions.md)，再对照下方源码入口。
+
+## 源码入口
+
+- 插件核心（纯 Kotlin，与 UI 解耦）：`shared/src/commonMain/kotlin/org/pcl_je/plugin/`
+- UI 宿主（只读注册表）：`shared/src/commonMain/kotlin/org/pcl_je/ui/plugin/host/`
+- 内置贡献点（页面、侧边栏、标题栏、窗口按钮）：`shared/src/commonMain/kotlin/org/pcl_je/ui/plugin/builtin/`
+- JVM 加载器与配置读取：`shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/`
+- 应用入口：`shared/src/jvmMain/kotlin/org/pcl_je/Main.kt`
+- 测试与 fixture：`shared/src/jvmTest/kotlin/`
+
+## 文档约定
+
+- 面向使用者的说明写进根目录 `README.md` 与 `doc/plugin/tutorial.md`；面向开发者的精确签名按条目拆到 `doc/plugin/annotation/` 与 `doc/plugin/components/`。
+- 新增注解时在 `doc/plugin/annotation/` 下新增同名 `.md` 并登记到该目录的 `README.md`；新增组件 / 接口文档时在 `doc/plugin/components/` 下新增文件并登记到该目录的 `README.md`。
+- 文档使用 GitHub Flavored Markdown，并可使用 `[!NOTE]`、`[!TIP]`、`[!IMPORTANT]`、`[!WARNING]`、`[!CAUTION]` 提醒块。
+- 代码示例与当前源码保持同步：修改注解、接口或配置字段时，请同步更新本目录下的文档。

@@ -2,6 +2,7 @@
 
 基于 Kotlin Multiplatform 与 Compose Multiplatform 的桌面客户端界面，当前目标平台为 Desktop (JVM)。
 
+> [!NOTE]
 > 当前项目处于界面搭建阶段：主窗口、标题栏导航、页面切换和侧边栏动画已实现，各页面仍为占位内容。
 
 ## 当前功能
@@ -11,11 +12,13 @@
 - 页面切换动画，以及随当前页面变化的侧边栏宽度。
 - 自定义按钮 `Button` 和带悬停扩散效果的 `RippleBox`。
 - 可扩展的插件体系：自定义页面、标题栏、侧边栏、标题栏按钮，注解声明 + 配置化加载。
+- 运行期扫描 `plugins/` 目录下的外部 jar 插件，退出时关闭类加载器释放文件句柄。
 
 ## 环境要求
 
 - JDK（当前开发环境使用 JDK 25，仓库中的 Gradle Wrapper 为 9.9.3）。
 - 无需单独安装 Gradle，使用仓库自带的 Wrapper 即可。
+- Kotlin 2.5.0、Compose Multiplatform 1.13.0（由 `gradle/libs.versions.toml` 统一管理）。
 
 ## 运行
 
@@ -37,6 +40,9 @@ macOS / Linux:
 .\gradlew.bat :desktopApp:hotRun --auto
 ```
 
+> [!TIP]
+> 先用 `:desktopApp:hotRun --auto` 调试界面会很方便。通过 `:desktopApp:run` 启动时，进程工作目录通常是 `desktopApp/`，因此默认的 `plugins/`、`plugins.json`、`plugin-data/` 都相对该目录解析。
+
 ## 构建与检查
 
 ```powershell
@@ -47,11 +53,16 @@ macOS / Linux:
 .\gradlew.bat :shared:jvmTest
 ```
 
+> [!NOTE]
+> 构建日志里可能出现 `Skiko dependencies' versions are incompatible` 警告（来自 `sketch4` 的传递依赖），不影响编译与测试结果；详见 [贡献指南](doc/contributing.md#2-开发环境)。
+
 ## 项目结构
 
 ```text
 .
 ├─ desktopApp/                              # 桌面端运行与打包配置
+├─ doc/                                     # 文档：总引导、命名规则、贡献指南
+│  └─ plugin/                               # 插件文档：引导、教程、每个注解 / 组件一份文档
 ├─ shared/src/commonMain/kotlin/org/pcl_je/
 │  ├─ plugin/                               # 插件核心（与 UI 解耦，纯 Kotlin）
 │  │  ├─ PclAnnotations.kt                  # @PclPlugin / @PclPage / @PclSidebar / @PclTitleBar / @PclTitleBarButton
@@ -73,6 +84,7 @@ macOS / Linux:
 │  │  └─ theme/                             # 颜色与背景渐变
 ├─ shared/src/jvmMain/kotlin/org/pcl_je/
 │  ├─ Main.kt                               # 应用入口：PluginBootstrap.load() + Window + PclApp
+│  ├─ launcherMc/                           # 启动器相关逻辑
 │  └─ plugin/loader/
 │     ├─ PluginConfigLoader.kt              # plugins.json / 系统属性读取配置
 │     ├─ PluginLoader.kt                    # 类路径与插件目录扫描、实例化、注册
@@ -80,6 +92,35 @@ macOS / Linux:
 ├─ shared/src/jvmTest/kotlin/               # 插件系统测试
 └─ gradle/                                  # 版本目录与 Wrapper 配置
 ```
+
+## 命名规则
+
+写插件时最常用的几条约定如下，完整规则与反例见 [doc/naming-conventions.md](doc/naming-conventions.md)。
+
+| 对象 | 规则 | 示例 |
+| --- | --- | --- |
+| 插件 ID | `<命名空间>:<插件名>`，全小写 | `com.example:demo`、`pcl:builtin` |
+| 贡献点 ID | `<命名空间>:<种类>/<名称>`，种类为 `page` / `sidebar` / `titlebar` / `titlebar-button` | `com.example:page/main`、`pcl:titlebar/default` |
+| 命名空间 | 与所属插件 ID 冒号前的部分一致 | 插件 `com.example:demo` → 页面 `com.example:page/main` |
+| 注解与接口 | 注解 `@PclXxx`；接口 `XxxContribution`；实现类 `功能 + 种类 + Contribution` | `@PclPage`、`PageContribution`、`DemoPageContribution` |
+| 包与文件 | 包全小写、按职责分层；文件 `PascalCase` 与主类型同名 | `org.pcl_je.plugin.loader`、`BuiltinTitleBar.kt` |
+| 常量与枚举 | `UPPER_SNAKE_CASE`，同类 ID 集中放在 `object` 中 | `BuiltinPageIds.LAUNCH`、`TitleBarButtonPosition.END` |
+| 插件数据目录 | 由 `pluginDataDirectory` + 清理后的插件 ID 自动生成，不手拼路径 | `plugin-data/com.example_demo` |
+
+> [!TIP]
+> 用 `id` 标识归属与关联，用 `title` / `tooltip` / `name` 展示给用户。ID 一经发布不要修改；第三方插件的贡献点必须填写 `plugin = "<插件 ID>"`。
+
+## 插件教程
+
+> [!TIP]
+> 完整的分步教程（含可直接复制的页面、侧边栏、标题栏、按钮代码，以及打包 jar 和排查清单）见 **[doc/plugin/tutorial.md](doc/plugin/tutorial.md)**；按注解查参数看 [注解目录](doc/plugin/annotation/README.md)，按接口 / 组件 / 加载器查细节看 [组件目录](doc/plugin/components/README.md)。
+
+一分钟版本：
+
+1. 新建独立 JVM 模块（仓库内可加一个 `demoPlugin` 子项目），应用 Kotlin 与 Compose 编译器插件，用 `compileOnly` 依赖 `project(":shared")` 与 Compose。
+2. 写入口类 `@PclPlugin(id = "com.example:demo", name = "示例插件") class DemoPlugin : Plugin`，再写带 `@PclPage` / `@PclSidebar` / `@PclTitleBar` / `@PclTitleBarButton` 的类：实现对应接口、提供无参构造、`plugin` 填插件 ID。
+3. 执行 `:demoPlugin:jar`，把 jar 放到工作目录的 `plugins/` 下（默认 `desktopApp/plugins/`），运行应用即可；无需改动宿主代码。
+4. 需要更多配置项、异常与内置 ID 说明时查 [插件文档引导](doc/plugin/README.md)。
 
 ## 插件系统
 
@@ -97,7 +138,7 @@ import org.pcl_je.ui.plugin.host.IconTitleBarButtonContribution
 一个插件入口类（贡献点类可以分散在多个文件中）：
 
 ```kotlin
-@PclPlugin(id = "com.example.demo", name = "示例插件", version = "1.0.0")
+@PclPlugin(id = "com.example:demo", name = "示例插件", version = "1.0.0")
 class DemoPlugin : Plugin {
     override fun onLoad(context: PluginContext) { /* 可手动向 context.registries 注册贡献点 */ }
     override fun onEnable() {}
@@ -108,9 +149,12 @@ class DemoPlugin : Plugin {
 通用规则：
 
 - 贡献点注解里的 `plugin` 写所属插件 ID；不写（`plugin = ""`）表示核心贡献，始终注册。所属插件被禁用时该贡献点不会注册。
-- 所有页面、侧边栏、标题栏、标题栏按钮的 `id` 全局唯一，重复会抛 `RegisterConflictError` 并跳过该项。
+- 所有页面、侧边栏、标题栏、标题栏按钮的 `id` 全局唯一，重复会抛 `RegisterConflictError` 并跳过该项；ID 命名遵循上方「命名规则」。
 - `order` 越小越靠前；`enabled = false` 可临时关闭单个贡献点。
 - 宿主界面只读注册表：页面注册后会自动出现在**默认标题栏**的导航按钮中，无需改动任何宿主代码。
+
+> [!IMPORTANT]
+> 注解标在**实现对应接口的类**上，而不是直接标在 `@Composable` 函数上。Compose 编译器会给 Composable 函数生成额外的合成参数，运行期反射无法稳定调用；用「无参构造的类 + 接口方法」才能被加载器可靠实例化。
 
 ### 2. 自定义 Page
 
@@ -127,12 +171,12 @@ class DemoPlugin : Plugin {
 
 ```kotlin
 @PclPage(
-    id = "com.example.demo.page",
+    id = "com.example:page/main",
     title = "Demo",
     order = 10,
     sidebarWidthDp = 200,          // 需要侧边栏时填宽度；纯内容页填 0
     isDefault = false,
-    plugin = "com.example.demo"
+    plugin = "com.example:demo"
 )
 class DemoPage : PageContribution {
     // 标题栏导航按钮图标：SVG 字符串，null 表示纯文字
@@ -151,6 +195,9 @@ class DemoPage : PageContribution {
 - `iconSvg` 会传给默认标题栏的 `Button`，需要是合法的 SVG 字符串；图标渲染尺寸由标题栏统一控制。
 - 页面内部可通过 `LocalWindowInfo` 或参数获取状态；页面不需要知道标题栏和侧边栏的存在。
 
+> [!NOTE]
+> 切换页面时 `AnimatedContent` 会销毁离开页面的组合，页面内的 `remember` 状态不会自动保留；需要跨页面保留的状态请提升到插件自己的状态对象（见 [插件教程](doc/plugin/tutorial.md) 的 `DemoState` 示例）。
+
 ### 3. 自定义 Sidebar
 
 实现 `SidebarContribution` 并加上 `@PclSidebar`，通过 `pageId` 挂载到页面：
@@ -164,10 +211,10 @@ class DemoPage : PageContribution {
 
 ```kotlin
 @PclSidebar(
-    id = "com.example.demo.sidebar",
-    pageId = "com.example.demo.page",   // 对应 DemoPage 的 id
+    id = "com.example:sidebar/main",
+    pageId = "com.example:page/main",   // 对应 DemoPage 的 id
     order = 0,
-    plugin = "com.example.demo"
+    plugin = "com.example:demo"
 )
 class DemoSidebar : SidebarContribution {
     @Composable
@@ -196,7 +243,7 @@ class DemoSidebar : SidebarContribution {
 | `enabled` / `plugin` | 是否启用 / 所属插件 ID |
 
 ```kotlin
-@PclTitleBar(id = "com.example.demo.titlebar", order = 10, isDefault = false, plugin = "com.example.demo")
+@PclTitleBar(id = "com.example:titlebar/main", order = 10, isDefault = false, plugin = "com.example:demo")
 class DemoTitleBar : TitleBarContribution {
     @Composable
     override fun Content(scope: TitleBarScope) {
@@ -220,6 +267,9 @@ class DemoTitleBar : TitleBarContribution {
 
 当前宿主始终使用 `registries.defaultTitleBar()`；把自定义标题栏的 `isDefault` 设为 `true` 并让 `order` 小于 `0` 即可替换内置标题栏。
 
+> [!WARNING]
+> 按钮只渲染 `titleBarId` 等于当前标题栏 ID 的贡献点。替换默认标题栏后，绑定在 `pcl:titlebar/default` 上的内置最小化/关闭按钮**不会自动出现**，需要在新标题栏 ID 下重新声明窗口按钮，或使用 `titleBarId = ""` 的通配按钮；否则窗口将无法最小化或关闭。
+
 ### 5. 自定义 TitleBar Button
 
 实现 `TitleBarButtonContribution` 并加上 `@PclTitleBarButton`，即可向标题栏按钮分区追加按钮：
@@ -237,12 +287,12 @@ class DemoTitleBar : TitleBarContribution {
 
 ```kotlin
 @PclTitleBarButton(
-    id = "com.example.demo.refresh",
+    id = "com.example:titlebar-button/refresh",
     titleBarId = "pcl:titlebar/default",
     position = TitleBarButtonPosition.START,
     order = 10,
     tooltip = "刷新",
-    plugin = "com.example.demo"
+    plugin = "com.example:demo"
 )
 class RefreshButton : IconTitleBarButtonContribution() {
     override val iconSvg: String = "<svg .../>"
@@ -260,11 +310,11 @@ class RefreshButton : IconTitleBarButtonContribution() {
 
 ```kotlin
 @PclTitleBarButton(
-    id = "com.example.demo.custom",
+    id = "com.example:titlebar-button/custom",
     titleBarId = "pcl:titlebar/default",
     position = TitleBarButtonPosition.END,
     order = 20,
-    plugin = "com.example.demo"
+    plugin = "com.example:demo"
 )
 class CustomButton : TitleBarButtonContribution {
     override val iconSvg: String? = null
@@ -278,9 +328,12 @@ class CustomButton : TitleBarButtonContribution {
 
 要点：
 
-- 默认标题栏在 `START` 区域渲染扩展按钮（应用标题右侧）、`CENTER` 区域渲染页面导航后的按钮、`END` 区域渲染窗口控制按钮左侧的按钮；`ButtonGroup` 已在渲染时完成 `key` 与 scope 注入，插件类构造函数保持无参即可。
+- 默认标题栏在 `START` 区域渲染扩展按钮（应用标题右侧）、`CENTER` 区域渲染页面导航后的按钮、`END` 区域渲染窗口控制按钮左侧的按钮；`TitleBarButtonGroup` 已在渲染时完成 `key` 与 scope 注入，插件类构造函数保持无参即可。
 - 自定义标题栏也可以调用 `TitleBarButtonGroup(scope, position)` 复用这套按钮渲染，通配按钮（`titleBarId = ""`）会自动出现在所有标题栏。
-- 按钮状态（例如“是否正在下载”）应由插件自己用 Compose state 持有；点击后通过 `scope` 操作窗口或跳转页面。
+- 按钮状态（例如“是否正在下载”）应由插件自己用 Compose state 持有；点击后通过 `scope` 操作窗口。
+
+> [!NOTE]
+> 内置最小化按钮 `order = 0`、关闭按钮 `order = 10`；想排在它们之前/之间，把 `order` 设为负数或 `0..10` 即可。`tooltip` 在图标按钮基类里用作图标的 `contentDescription`。
 
 ### 6. 配置文件与加载顺序
 
@@ -300,14 +353,17 @@ class CustomButton : TitleBarButtonContribution {
   "scanPackages": ["org.pcl_je"],
   "pluginDirectories": ["plugins"],
   "explicitPlugins": ["com.example.demo.DemoPlugin"],
-  "disabledPlugins": ["com.example.noisy"],
+  "disabledPlugins": ["com.example:noisy"],
   "discoverContributions": true,
   "pluginDataDirectory": "plugin-data",
   "failOnError": false
 }
 ```
 
-外部插件把 jar 放到 `pluginDirectories` 指定的目录（默认 `plugins`，相对进程工作目录），加载器会在起始目录下**递归**查找所有 `.jar`（支持 `plugins/foo.jar` 与 `plugins/<插件名>/foo.jar` 两种布局），并用一个共享的 `URLClassLoader` 扫描 jar 内全部类与注解。`disabledPlugins` 或注解 `enabled = false` 的插件及其贡献点不会注册。
+> [!IMPORTANT]
+> 相对路径基于**进程工作目录**解析，而不是仓库根目录或 jar 所在目录；`:desktopApp:run` 的工作目录通常是 `desktopApp/`。另外不要随意关闭 `scanClasspath`：内置页面、侧边栏、默认标题栏与窗口按钮都是 classpath 上的注解贡献点（`scanPackages` 默认 `org.pcl_je`）。
+
+外部插件把 jar 放到 `pluginDirectories` 指定的目录（默认 `plugins`），加载器会在起始目录下**递归**查找所有 `.jar`（支持 `plugins/foo.jar` 与 `plugins/<插件名>/foo.jar` 两种布局），并用一个共享的 `URLClassLoader` 扫描 jar 内全部类与注解。`disabledPlugins` 或注解 `enabled = false` 的插件及其贡献点不会注册。
 
 **外部 jar 插件的打包方式：**
 
@@ -321,6 +377,32 @@ class CustomButton : TitleBarButtonContribution {
 ### 7. 生命周期与错误处理
 
 `PluginManager.loadAll()` 按 `order` 升序执行 `onLoad(context)` → `onEnable()`；退出时 `shutdown()` 逆序调用 `onDisable()`。加载完成后注册表冻结，运行期只读。单个类失败默认记录日志并跳过（`failOnError = true` 时抛出）。
+
+> [!WARNING]
+> 运行期调用 `manager.disable(id)` 只会调用 `onDisable()` 并更新插件状态，**不会撤销该插件已注册的界面贡献点**（注册表已冻结）。想要禁用某个插件的界面，请在 `plugins.json` 的 `disabledPlugins` 中配置插件 ID（或注解 `enabled = false`）后重启。
+
+## 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [doc/README.md](doc/README.md) | 文档总引导与推荐阅读顺序 |
+| [doc/plugin/README.md](doc/plugin/README.md) | 插件文档引导：目录结构、按任务快速检索、模块与包、设计约束与已知限制 |
+| [doc/plugin/tutorial.md](doc/plugin/tutorial.md) | 插件教程：从零创建外部 jar 插件、四类贡献点、自定义标题栏、打包与排查 |
+| [doc/plugin/annotation/README.md](doc/plugin/annotation/README.md) | 注解目录：速查与公共规则，每个注解一篇（`PclPlugin` / `PclPage` / `PclSidebar` / `PclTitleBar` / `PclTitleBarButton`） |
+| [doc/plugin/components/README.md](doc/plugin/components/README.md) | 组件目录：接口与作用域、描述符、注册表、生命周期、配置、加载器、宿主 UI、内置 ID、异常与日志 |
+| [doc/naming-conventions.md](doc/naming-conventions.md) | 命名规则：插件与贡献点 ID、包/类/文件、成员、资源、配置与数据目录 |
+| [doc/contributing.md](doc/contributing.md) | 贡献指南：开发环境、架构约束、分支与提交、PR 检查清单、新增扩展点流程 |
+
+## 贡献指南
+
+> [!IMPORTANT]
+> 提交 PR 前请先阅读 **[doc/contributing.md](doc/contributing.md)**，并确认 `./gradlew :shared:jvmTest` 全部通过。
+
+- **分支**：`feat/<简短描述>`、`fix/<简短描述>`、`docs/<简短描述>`、`refactor/<简短描述>`、`test/<简短描述>`。
+- **提交信息**：Conventional Commits，例如 `feat(plugin): 支持插件数据目录配置`、`fix(loader): 关闭外部 jar 类加载器释放文件句柄`、`docs: 新增插件教程与文档目录`。
+- **架构约束**：插件核心 `org.pcl_je.plugin` 不依赖 UI；宿主 `PclApp` / `DefaultTitleBar` 只读注册表，不引用具体页面或内置插件，也不按页面 ID 写分支；新增内置内容优先用注解声明。
+- **扩展点闭环**：新增扩展点按「接口 + 描述符 → 注册表 → 注解 → 加载器 → 宿主渲染 → 内置示例 → 测试与文档」推进，详见贡献指南第 6 节。
+- **同步文档**：修改注解、配置字段、接口或用户可见行为时，同步更新 README 与 `doc/` 下对应文档；新行为在 `shared/src/jvmTest/` 中补充测试（fixture 放 `pcltest.fixture` 包）。
 
 ## 源码说明
 
