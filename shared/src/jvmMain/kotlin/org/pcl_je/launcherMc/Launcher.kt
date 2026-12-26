@@ -4,9 +4,13 @@ import java.io.File
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import java.net.URL
+import java.net.URI
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * 阻塞式启动 Minecraft Java 版。
@@ -77,6 +81,28 @@ fun launchMc(
     skipGameArgs: Boolean = false
 ): Int {
 
+    logger.info(
+        "启动 Minecraft 进程 username=" + username +
+            "，version=" + versionName +
+            "，mainClass=" + mainClass +
+            "，javaExecutable=" + javaExecutable +
+            "，gameDir=" + gameDirectory.absolutePath +
+            "，memory=" + minMemoryMb + "-" + maxMemoryMb + "MB" +
+            "，useG1GC=" + useG1GC +
+            "，fullscreen=" + fullscreen +
+            "，demoMode=" + demoMode
+    )
+    logger.trace(
+        "launchMc 参数 classpathEntries=" + classpath.size +
+            "，javaAgents=" + javaAgents.size +
+            "，extraJvmArgs=" + extraJvmArgs.size +
+            "，extraGameArgs=" + extraGameArgs.size +
+            "，timeout=" + timeout + " " + timeoutUnit +
+            "，destroyOnTimeout=" + destroyOnTimeout +
+            "，inheritIO=" + inheritIO +
+            "，skipGameArgs=" + skipGameArgs
+    )
+
     // ---------- 1. 解析 java 可执行文件 ----------
     val javaPath: String = when {
         javaHome != null -> File(javaHome, "bin").resolve(
@@ -84,6 +110,7 @@ fun launchMc(
         ).absolutePath
         else -> javaExecutable
     }
+    logger.debug("解析 java 可执行文件 javaPath=" + javaPath + "，javaHome=" + (javaHome ?: "<null>"))
 
     // ---------- 2. 构建 JVM 参数 ----------
     val jvmArgs = mutableListOf<String>()
@@ -112,6 +139,7 @@ fun launchMc(
     val classpathString = classpath.joinToString(File.pathSeparator) { it.absolutePath }
     jvmArgs += "-cp"
     jvmArgs += classpathString
+    logger.trace("JVM 类路径已组装，条目数=" + classpath.size)
 
     // ---------- 4. 主类 ----------
     jvmArgs += mainClass
@@ -156,6 +184,7 @@ fun launchMc(
     val command = mutableListOf(javaPath)
     command += jvmArgs
     command += gameArgs
+    logger.trace("完整启动命令已组装，参数总数=" + command.size + "，gameArgCount=" + gameArgs.size)
 
     // ---------- 7. 启动进程 ----------
     val pb = ProcessBuilder(command)
@@ -172,11 +201,21 @@ fun launchMc(
     }
 
     val process = pb.start()
+    logger.info(
+        "Minecraft 进程已启动 workingDirectory=" + (workingDirectory ?: gameDirectory).absolutePath +
+            "，inheritIO=" + inheritIO +
+            "，redirectErrorStream=" + redirectErrorStream
+    )
 
     // ---------- 8. 阻塞等待 ----------
     val exitCode: Int = if (timeout != null) {
+        logger.debug("等待 Minecraft 进程结束，超时=" + timeout + " " + timeoutUnit)
         val finished = process.waitFor(timeout, timeoutUnit)
         if (!finished) {
+            logger.warn(
+                "Minecraft 进程等待超时 timeout=" + timeout + " " + timeoutUnit +
+                    "，destroyOnTimeout=" + destroyOnTimeout
+            )
             if (destroyOnTimeout) {
                 process.destroyForcibly()
             }
@@ -188,6 +227,7 @@ fun launchMc(
         process.waitFor()
     }
 
+    logger.info("Minecraft 进程已退出 exitCode=" + exitCode + "，version=" + versionName)
     return exitCode
 }
 
@@ -212,32 +252,52 @@ data class OsRule(
 
 private fun currentOsName(): String {
     val os = System.getProperty("os.name").lowercase()
-    return when {
+    val name = when {
         os.contains("win") -> "windows"
         os.contains("mac") || os.contains("darwin") -> "osx"
         os.contains("linux") -> "linux"
         else -> "unknown"
     }
+    logger.trace("判定当前操作系统 os=" + os + " -> " + name)
+    return name
 }
 
 private fun currentArch(): String {
     val arch = System.getProperty("os.arch").lowercase()
-    return when (arch) {
+    val normalized = when (arch) {
         "amd64", "x86_64" -> "x86_64"
         "x86", "i386", "i486", "i586", "i686" -> "x86"
         "aarch64", "arm64" -> "arm64"
         else -> arch
     }
+    logger.trace("判定当前 CPU 架构 arch=" + arch + " -> " + normalized)
+    return normalized
 }
 
 // ====================== 规则匹配 ======================
 
 private fun ruleMatches(rule: Rule, features: Map<String, Boolean>): Boolean {
-    rule.os?.name?.let { if (!currentOsName().equals(it, true)) return false }
-    rule.os?.arch?.let { if (!currentArch().equals(it, true)) return false }
-    rule.features?.let { feats ->
-        for ((k, v) in feats) if ((features[k] ?: false) != v) return false
+    rule.os?.name?.let {
+        if (!currentOsName().equals(it, true)) {
+            logger.trace("规则不匹配：os.name=" + it + " action=" + rule.action)
+            return false
+        }
     }
+    rule.os?.arch?.let {
+        if (!currentArch().equals(it, true)) {
+            logger.trace("规则不匹配：os.arch=" + it + " action=" + rule.action)
+            return false
+        }
+    }
+    rule.features?.let { feats ->
+        for ((k, v) in feats) {
+            if ((features[k] ?: false) != v) {
+                logger.trace("规则不匹配：feature " + k + " 期望=" + v + " 实际=" + (features[k] ?: false))
+                return false
+            }
+        }
+    }
+    logger.trace("规则匹配成功 action=" + rule.action)
     return true
 }
 
@@ -247,6 +307,7 @@ private fun checkRules(rules: List<Rule>, features: Map<String, Boolean>): Boole
     for (rule in rules) {
         if (ruleMatches(rule, features)) allowed = rule.action == "allow"
     }
+    logger.trace("规则组校验结果 rules=" + rules.size + " allowed=" + allowed)
     return allowed
 }
 
@@ -261,7 +322,9 @@ private fun libraryPath(libDir: File, name: String): File {
     val groupPath = group.replace('.', '/')
     val fileName = if (classifier != null) "$artifact-$version-$classifier.jar"
     else "$artifact-$version.jar"
-    return File(libDir, "$groupPath/$artifact/$version/$fileName")
+    val file = File(libDir, "$groupPath/$artifact/$version/$fileName")
+    logger.trace("计算库文件路径 name={} -> {}", name, file.absolutePath)
+    return file
 }
 
 // ====================== 原生库架构匹配 ======================
@@ -283,11 +346,13 @@ private fun libraryPath(libDir: File, name: String): File {
  */
 private fun classifierMatchesArch(classifier: String): Boolean {
     val arch = currentArch()
-    return when {
+    val matched = when {
         classifier.endsWith("-x86") -> arch == "x86"
         classifier.endsWith("-arm64") -> arch == "arm64"
         else -> arch == "x86_64"
     }
+    logger.trace("natives classifier 架构匹配 classifier=" + classifier + " arch=" + arch + " matched=" + matched)
+    return matched
 }
 
 // ====================== 变量替换 ======================
@@ -295,6 +360,7 @@ private fun classifierMatchesArch(classifier: String): Boolean {
 private fun replaceVariables(input: String, vars: Map<String, String>): String {
     var r = input
     for ((k, v) in vars) r = r.replace("\${$k}", v)
+    logger.trace("变量替换完成 input=" + input + " -> " + r)
     return r
 }
 
@@ -330,6 +396,7 @@ private fun parseArguments(
             }
         }
     }
+    logger.trace("解析参数数组完成 elements=" + elements.size + " resultCount=" + result.size)
     return result
 }
 
@@ -337,9 +404,11 @@ private fun parseArguments(
 
 private fun extractNatives(nativesJar: File, nativesDir: File) {
     if (!nativesJar.exists()) {
+        logger.warn("原生库 jar 不存在，跳过解压 path=${nativesJar.absolutePath}")
         println("[natives] 警告：原生库 jar 不存在，跳过：${nativesJar.absolutePath}")
         return
     }
+    logger.debug("开始解压原生库 jar={} -> dir={}", nativesJar.absolutePath, nativesDir.absolutePath)
     nativesDir.mkdirs()
     ZipFile(nativesJar).use { zip ->
         for (entry in zip.entries()) {
@@ -356,12 +425,18 @@ private fun extractNatives(nativesJar: File, nativesDir: File) {
                     zip.getInputStream(entry).use { input ->
                         target.outputStream().use { output -> input.copyTo(output) }
                     }
+                    logger.trace("已解压原生库 entry={} -> {}", entry.name, target.absolutePath)
                 } catch (e: Exception) {
+                    logger.error(
+                        "原生库解压失败 entry=${entry.name} -> ${target.absolutePath}: ${e.message}",
+                        e
+                    )
                     println("[natives] 解压失败：${entry.name} -> ${target.absolutePath} : ${e.message}")
                 }
             }
         }
     }
+    logger.debug("原生库解压完成 jar={}", nativesJar.absolutePath)
 }
 
 // ====================== 高层启动函数 ======================
@@ -415,12 +490,26 @@ fun launchMcFromJson(
     timeout: Long? = null
 ): Int {
 
+    logger.info(
+        "launchMcFromJson 开始 jsonFile=" + jsonFile.absolutePath +
+            "，libDir=" + libDir.absolutePath +
+            "，gameDir=" + gameDir.absolutePath +
+            "，playerName=" + playerName +
+            "，userType=" + userType +
+            "，memory=" + minMemoryMb + "-" + maxMemoryMb + "MB"
+    )
     val json = gson.fromJson(jsonFile.readText(), JsonObject::class.java)
     val id = json.get("id").asString
     val mainClass = json.get("mainClass").asString
     val assetsIndexName = json.get("assets").asString
     val clientVersion = json.get("clientVersion")?.asString ?: id
     val versionNameForIgnore = clientVersion
+    logger.debug(
+        "版本 JSON 解析完成 id=" + id +
+            "，mainClass=" + mainClass +
+            "，assetsIndex=" + assetsIndexName +
+            "，clientVersion=" + clientVersion
+    )
 
     val features = mapOf(
         "is_demo_user" to demoMode,
@@ -430,6 +519,7 @@ fun launchMcFromJson(
         "is_quick_play_multiplayer" to quickPlayMultiplayer.isNotEmpty(),
         "is_quick_play_realms" to quickPlayRealms.isNotEmpty()
     )
+    logger.trace("版本特性开关 features=" + features)
 
     // ---------- 遍历 libraries ----------
     val classpath = mutableListOf<File>()
@@ -453,26 +543,35 @@ fun launchMcFromJson(
         if (isNatives) {
             // ★ 关键修复：natives jar 必须按 CPU 架构过滤，
             //   否则 x86 / arm64 / x86_64 三个 jar 会同时解压到同一目录互相覆盖。
-            if (classifier != null && classifierMatchesArch(classifier)) {
+            if (classifierMatchesArch(classifier)) {
                 nativesJars += jarFile
+            } else {
+                logger.trace("跳过架构不匹配的 natives 库 name=" + name + "，classifier=" + classifier)
             }
         } else {
             classpath += jarFile
         }
     }
+    logger.info(
+        "依赖库收集完成 classpathCount=" + classpath.size +
+            "，nativesJarCount=" + nativesJars.size
+    )
 
     // ---------- client jar ----------
     val resolvedClientJar = clientJar
         ?: File(versionsDir, "$clientVersion/$clientVersion.jar").takeIf { it.exists() }
         ?: File(versionsDir, "$id/$id.jar").takeIf { it.exists() }
         ?: File(versionsDir, "$clientVersion/$clientVersion.jar")
+    logger.debug("确定客户端 jar clientJar=" + resolvedClientJar.absolutePath + "，exists=" + resolvedClientJar.exists())
     classpath += resolvedClientJar
 
     // ---------- 解压 natives（仅匹配当前架构的）----------
     nativesDir.mkdirs()
     // 清空旧的 natives 目录内容，避免上一次残留的错误架构文件干扰
     nativesDir.listFiles()?.forEach { it.deleteRecursively() }
+    logger.debug("清理旧 natives 目录完成 path=" + nativesDir.absolutePath)
     for (jar in nativesJars) extractNatives(jar, nativesDir)
+    logger.info("natives 解压完成 dir=" + nativesDir.absolutePath + "，jarCount=" + nativesJars.size)
 
     // ---------- 变量表 ----------
     val classpathString = classpath.joinToString(File.pathSeparator) { it.absolutePath }
@@ -506,6 +605,7 @@ fun launchMcFromJson(
     val argsObj = json.getAsJsonObject("arguments")
     val rawJvmArgs = parseArguments(argsObj.getAsJsonArray("jvm").toList(), features, vars)
     val gameArgs = parseArguments(argsObj.getAsJsonArray("game").toList(), features, vars)
+    logger.debug("版本 JSON 参数解析完成 jvmArgs=" + rawJvmArgs.size + "，gameArgs=" + gameArgs.size)
 
     // 过滤 JSON 里自带的 -cp，统一由 launchMc 注入
     val jvmArgs = mutableListOf<String>()
@@ -519,6 +619,7 @@ fun launchMcFromJson(
         jvmArgs += arg
         i++
     }
+    logger.trace("过滤 -cp 后的 JVM 参数数量=" + jvmArgs.size)
 
     // ---------- logging ----------
     val loggingArgs = mutableListOf<String>()
@@ -531,24 +632,30 @@ fun launchMcFromJson(
             val logConfigFile = File(logConfigDir, fileObj.get("id").asString)
             if (!logConfigFile.exists()) {
                 try {
-                    URL(fileObj.get("url").asString).openStream().use { input ->
+                    URI(fileObj.get("url").asString).toURL().openStream().use { input ->
                         logConfigFile.outputStream().use { output -> input.copyTo(output) }
                     }
                 } catch (e: Exception) {
+                    logger.warn("下载 log 配置失败，忽略 file=" + logConfigFile.absolutePath + ": " + e.message, e)
                     println("[launchMc] 下载 log 配置失败，忽略：${e.message}")
                 }
+            } else {
+                logger.trace("log 配置文件已存在 file=" + logConfigFile.absolutePath)
             }
             if (logConfigFile.exists()) {
                 loggingArgs += argTemplate.replace("\${path}", logConfigFile.absolutePath)
             }
         }
     }
+    logger.debug("启动日志参数数量=" + loggingArgs.size)
 
     // ---------- 启动 ----------
+    logger.info("参数准备完成，交由 launchMc 启动 version=" + id + "，classpathCount=" + classpath.size)
     return launchMc(
         javaExecutable = javaExecutable,
         minMemoryMb = minMemoryMb,
         maxMemoryMb = maxMemoryMb,
+        fullscreen = fullscreen,
         useG1GC = true,
         nativesDirectory = nativesDir,
         extraSystemProperties = emptyMap(),
@@ -572,6 +679,7 @@ fun launchMcFromJson(
 
 fun main() {
     val gameRoot = File("D:\\Desktop\\.minecraft\\")
+    logger.info("launcherMc 独立入口启动 gameRoot=" + gameRoot.absolutePath)
 
     val exitCode = launchMcFromJson(
         versionsDir = File(gameRoot, "versions"),
@@ -591,5 +699,6 @@ fun main() {
             "-Dstderr.encoding=UTF-8"
         )
     )
+    logger.info("Minecraft 已退出，退出码=" + exitCode)
     println("Minecraft 已退出，退出码 = $exitCode")
 }

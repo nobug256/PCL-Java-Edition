@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * 日期值，月份从 1 开始。
@@ -55,12 +59,15 @@ data class PclDate(
     init {
         require(month in 1..12) { "month must be in 1..12" }
         require(day in 1..daysInMonth(year, month)) { "day is out of range for $year-$month" }
+        logger.trace("PclDate created year={} month={} day={}", year, month, day)
     }
 
-    fun formatted(): String =
-        "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${
+    fun formatted(): String {
+        logger.trace("PclDate.formatted year={} month={} day={}", year, month, day)
+        return "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${
             day.toString().padStart(2, '0')
         }"
+    }
 }
 
 /**
@@ -83,14 +90,18 @@ fun PclDatePicker(
     var anchorHeight by remember { mutableStateOf(0) }
     val density = LocalDensity.current
     val panelShape = RoundedCornerShape(12.dp)
+    logger.trace("PclDatePicker composed value={} enabled={} expanded={} range={}..{}", value.formatted(), enabled, expanded, minYear, maxYear)
 
     fun shiftMonth(delta: Int) {
         val totalMonths = displayYear * 12 + (displayMonth - 1) + delta
         val targetYear = totalMonths / 12
         val targetMonth = totalMonths % 12 + 1
         if (targetYear in minYear..maxYear) {
+            logger.debug("PclDatePicker month shifted delta={} -> {}-{}", delta, targetYear, targetMonth)
             displayYear = targetYear
             displayMonth = targetMonth
+        } else {
+            logger.warn("PclDatePicker month shift ignored delta=$delta targetYear=$targetYear range=$minYear..$maxYear")
         }
     }
 
@@ -106,6 +117,9 @@ fun PclDatePicker(
                         displayMonth = value.month
                     }
                     expanded = !expanded
+                    logger.debug("PclDatePicker toggled expanded={} value={}", expanded, value.formatted())
+                } else {
+                    logger.debug("PclDatePicker click ignored, disabled")
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -118,7 +132,10 @@ fun PclDatePicker(
             Popup(
                 alignment = Alignment.TopStart,
                 offset = IntOffset(0, anchorHeight + with(density) { 4.dp.roundToPx() }),
-                onDismissRequest = { expanded = false },
+                onDismissRequest = {
+                    logger.debug("PclDatePicker popup dismissed by user")
+                    expanded = false
+                },
                 properties = PopupProperties(
                     focusable = true,
                     dismissOnClickOutside = true,
@@ -143,6 +160,7 @@ fun PclDatePicker(
                             enabled = displayYear > minYear,
                             onClick = {
                                 displayYear = (displayYear - 1).coerceAtLeast(minYear)
+                                logger.debug("PclDatePicker year decreased to {}", displayYear)
                             }
                         )
                         PclCalendarNavButton(
@@ -171,6 +189,7 @@ fun PclDatePicker(
                             enabled = displayYear < maxYear,
                             onClick = {
                                 displayYear = (displayYear + 1).coerceAtMost(maxYear)
+                                logger.debug("PclDatePicker year increased to {}", displayYear)
                             }
                         )
                     }
@@ -204,7 +223,9 @@ fun PclDatePicker(
                                                 value.month == displayMonth &&
                                                 value.day == day,
                                         onClick = {
-                                            onValueChange(PclDate(displayYear, displayMonth, day))
+                                            val picked = PclDate(displayYear, displayMonth, day)
+                                            logger.debug("PclDatePicker date selected {}", picked.formatted())
+                                            onValueChange(picked)
                                             expanded = false
                                         },
                                         modifier = Modifier.weight(1f)
@@ -228,6 +249,7 @@ private fun CalendarDayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    logger.trace("CalendarDayCell composed day={} selected={}", day, selected)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val backgroundColor by animateColorAsState(
@@ -250,7 +272,10 @@ private fun CalendarDayCell(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    logger.trace("CalendarDayCell clicked day={} selected={}", day, selected)
+                    onClick()
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -270,8 +295,12 @@ private fun PclCalendarNavButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    logger.trace("PclCalendarNavButton composed direction={} double={} enabled={}", direction, double, enabled)
     PclSmallIconButton(
-        onClick = onClick,
+        onClick = {
+            logger.debug("PclCalendarNavButton clicked direction={} double={}", direction, double)
+            onClick()
+        },
         enabled = enabled
     ) {
         Canvas(modifier = Modifier.size(14.dp)) {
@@ -318,14 +347,21 @@ private fun PclCalendarNavButton(
     }
 }
 
-internal fun isLeapYear(year: Int): Boolean =
-    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+internal fun isLeapYear(year: Int): Boolean {
+    val leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+    logger.trace("isLeapYear year={} -> {}", year, leap)
+    return leap
+}
 
-internal fun daysInMonth(year: Int, month: Int): Int = when (month) {
-    1, 3, 5, 7, 8, 10, 12 -> 31
-    4, 6, 9, 11 -> 30
-    2 -> if (isLeapYear(year)) 29 else 28
-    else -> 30
+internal fun daysInMonth(year: Int, month: Int): Int {
+    val days = when (month) {
+        1, 3, 5, 7, 8, 10, 12 -> 31
+        4, 6, 9, 11 -> 30
+        2 -> if (isLeapYear(year)) 29 else 28
+        else -> 30
+    }
+    logger.trace("daysInMonth year={} month={} -> {}", year, month, days)
+    return days
 }
 
 /**
@@ -336,5 +372,7 @@ internal fun firstWeekdayOffset(year: Int, month: Int): Int {
     val adjustedYear = if (month < 3) year - 1 else year
     val sundayBased = (adjustedYear + adjustedYear / 4 - adjustedYear / 100 + adjustedYear / 400 +
             offsets[month - 1] + 1) % 7
-    return (sundayBased + 6) % 7
+    val offset = (sundayBased + 6) % 7
+    logger.trace("firstWeekdayOffset year={} month={} -> {}", year, month, offset)
+    return offset
 }

@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import org.pcl_je.ui.components.Button
 import org.pcl_je.ui.components.ControlTypeLabel
 import org.pcl_je.ui.components.PclCheckBox
@@ -55,6 +57,7 @@ import org.pcl_je.ui.functions.lighten
 import org.pcl_je.ui.theme.longMaoBlue
 import org.pcl_je.ui.theme.longMaoGray
 
+private val logger: Logger = LogManager.getLogger("Core")
 
 private var select by mutableStateOf("test1")
 
@@ -63,6 +66,7 @@ internal var settingsDialogVisible by mutableStateOf(false)
 
 @Composable
 fun SettingsPage() {
+    logger.trace("SettingsPage composing, selected={}", select)
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = select,
@@ -82,7 +86,7 @@ fun SettingsPage() {
 
 @Composable
 fun test1() {
-
+    logger.trace("SettingsPage showcase page composing: test1")
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -98,7 +102,7 @@ fun test1() {
                 .background(longMaoGray)
                 .fillMaxWidth()
                 .height(300.dp),
-            onClick = {},
+            onClick = { logger.debug("SettingsPage test1 card clicked: card-1") },
             shape = RoundedCornerShape(10.dp),
             hoverColor = longMaoBlue.copy(alpha = 0.08f),
             borderHoverColor = longMaoBlue.lighten(0.05f),
@@ -115,7 +119,7 @@ fun test1() {
                 .background(longMaoGray)
                 .fillMaxWidth()
                 .height(300.dp),
-            onClick = {},
+            onClick = { logger.debug("SettingsPage test1 card clicked: card-2") },
             shape = RoundedCornerShape(10.dp),
             hoverColor = longMaoBlue.copy(alpha = 0.08f),
             borderHoverColor = longMaoBlue.lighten(0.05f),
@@ -129,6 +133,7 @@ fun test1() {
 
 @Composable
 fun test2() {
+    logger.trace("SettingsPage showcase page composing: test2")
     var inputText by remember { mutableStateOf("Toeddesert1170") }
     var checked by remember { mutableStateOf(true) }
     var switched by remember { mutableStateOf(true) }
@@ -158,7 +163,10 @@ fun test2() {
                     ShowcaseCard(title = "文本框") {
                         PclTextField(
                             value = inputText,
-                            onValueChange = { inputText = it },
+                            onValueChange = {
+                                logger.debug("SettingsPage text field changed: {}", it)
+                                inputText = it
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             label = "玩家名称",
                             placeholder = "请输入玩家名称"
@@ -170,20 +178,29 @@ fun test2() {
                         ControlTypeLabel("复选框")
                         PclCheckBox(
                             checked = checked,
-                            onCheckedChange = { checked = it },
+                            onCheckedChange = {
+                                logger.debug("SettingsPage checkbox toggled: {}", it)
+                                checked = it
+                            },
                             text = "启用自定义控件样式"
                         )
                         ControlTypeLabel("开关")
                         PclSwitch(
                             checked = switched,
-                            onCheckedChange = { switched = it },
+                            onCheckedChange = {
+                                logger.debug("SettingsPage switch toggled: {}", it)
+                                switched = it
+                            },
                             text = "自动检查更新"
                         )
                         ControlTypeLabel("单选框")
                         PclRadioGroup(
                             options = listOf("标准", "精简", "详细"),
                             selected = radioOption,
-                            onSelectedChange = { radioOption = it },
+                            onSelectedChange = {
+                                logger.debug("SettingsPage radio group changed: {}", it)
+                                radioOption = it
+                            },
                             horizontal = true
                         )
                     }
@@ -193,7 +210,10 @@ fun test2() {
                         PclDropdown(
                             selected = dropdownValue,
                             options = listOf("原版", "快照版", "离线版"),
-                            onSelectedChange = { dropdownValue = it },
+                            onSelectedChange = {
+                                logger.debug("SettingsPage dropdown changed: {}", it)
+                                dropdownValue = it
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = "请选择版本"
                         )
@@ -208,7 +228,10 @@ fun test2() {
                         ControlTypeLabel("数值：${sliderValue.toInt()}")
                         PclSlider(
                             value = sliderValue,
-                            onValueChange = { sliderValue = it },
+                            onValueChange = {
+                                logger.debug("SettingsPage slider changed: {}", it)
+                                sliderValue = it
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             valueRange = 0f..100f,
                             steps = 9,
@@ -217,7 +240,10 @@ fun test2() {
                         )
                         PclSlider(
                             value = progress,
-                            onValueChange = { progress = it },
+                            onValueChange = {
+                                logger.debug("SettingsPage progress slider changed: {}", it)
+                                progress = it
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -226,13 +252,19 @@ fun test2() {
                         ControlTypeLabel("日期")
                         PclDatePicker(
                             value = dateValue,
-                            onValueChange = { dateValue = it },
+                            onValueChange = {
+                                logger.debug("SettingsPage date changed: {}", it)
+                                dateValue = it
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                         ControlTypeLabel("时间")
                         PclTimePicker(
                             value = timeValue,
-                            onValueChange = { timeValue = it },
+                            onValueChange = {
+                                logger.debug("SettingsPage time changed: {}", it)
+                                timeValue = it
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -262,7 +294,10 @@ fun test2() {
                         )
                         Spacer(Modifier.height(2.dp))
                         Button(
-                            onClick = { settingsDialogVisible = true },
+                            onClick = {
+                                logger.debug("SettingsPage open dialog button clicked")
+                                settingsDialogVisible = true
+                            },
                             width = 132.dp,
                             height = 36.dp,
                             text = "打开内嵌弹窗",
@@ -288,9 +323,13 @@ fun test2() {
  */
 @Composable
 fun SettingsDialogHost() {
+    logger.trace("SettingsDialogHost composing, visible={}", settingsDialogVisible)
     PclDialog(
         visible = settingsDialogVisible,
-        onDismissRequest = { settingsDialogVisible = false },
+        onDismissRequest = {
+            logger.debug("SettingsPage dialog dismissed")
+            settingsDialogVisible = false
+        },
         title = "PCL 内嵌弹窗",
         content = {
             DialogBullet("这是一个嵌入当前界面的模态弹窗，不是新的系统窗口。")
@@ -299,7 +338,10 @@ fun SettingsDialogHost() {
         },
         buttons = {
             Button(
-                onClick = { settingsDialogVisible = false },
+                onClick = {
+                    logger.debug("SettingsPage dialog cancel clicked")
+                    settingsDialogVisible = false
+                },
                 width = 88.dp,
                 height = 34.dp,
                 text = "取消",
@@ -311,7 +353,10 @@ fun SettingsDialogHost() {
                 borderHoverColor = Color.White.copy(alpha = 0.46f)
             )
             Button(
-                onClick = { settingsDialogVisible = false },
+                onClick = {
+                    logger.debug("SettingsPage dialog confirm clicked")
+                    settingsDialogVisible = false
+                },
                 width = 88.dp,
                 height = 34.dp,
                 text = "确定",
@@ -331,6 +376,7 @@ private fun ShowcaseCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    logger.trace("ShowcaseCard composing, title={}", title)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -352,6 +398,7 @@ private fun ShowcaseCard(
 
 @Composable
 private fun DialogBullet(text: String) {
+    logger.trace("DialogBullet composing, text={}", text)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -372,12 +419,17 @@ private fun DialogBullet(text: String) {
 }
 
 class ItemIndex(text: String, action: () -> Unit) {
+    init {
+        logger.trace("ItemIndex created, text={}", text)
+    }
+
     var text_ = text
     var action_: () -> Unit = action
 }
 
 @Composable
 fun SettingsPageSideBar() {
+    logger.trace("SettingsPageSideBar composing")
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -388,8 +440,14 @@ fun SettingsPageSideBar() {
 
             val list: ArrayList<ItemIndex> = arrayListOf()
 
-            list.add(ItemIndex("test1", {select="test1"}))
-            list.add(ItemIndex("test2", {select="test2"}))
+            list.add(ItemIndex("test1", {
+                logger.debug("SettingsPage sidebar item clicked: test1")
+                select="test1"
+            }))
+            list.add(ItemIndex("test2", {
+                logger.debug("SettingsPage sidebar item clicked: test2")
+                select="test2"
+            }))
 
             for (i in list) {
                 SimpleListItem(i.action_, i.text_, selected = (select == i.text_))

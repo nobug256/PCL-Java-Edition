@@ -44,6 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * PCL 风格下拉选择框。
@@ -70,6 +74,9 @@ fun <T> PclDropdown(
     var anchorHeight by remember { mutableStateOf(0) }
     val density = LocalDensity.current
     val panelShape = RoundedCornerShape(10.dp)
+    if (logger.isTraceEnabled()) {
+        logger.trace("PclDropdown composed selected={} options={} enabled={} expanded={}", selected?.let(optionLabel) ?: placeholder, options.size, enabled, expanded)
+    }
 
     Box(
         modifier = modifier.onSizeChanged {
@@ -79,7 +86,14 @@ fun <T> PclDropdown(
     ) {
         PclPickerField(
             text = selected?.let(optionLabel) ?: placeholder,
-            onClick = { if (enabled) expanded = !expanded },
+            onClick = {
+                if (enabled) {
+                    expanded = !expanded
+                    logger.debug("PclDropdown toggled expanded={}", expanded)
+                } else {
+                    logger.debug("PclDropdown click ignored, disabled")
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             expanded = expanded,
@@ -91,7 +105,10 @@ fun <T> PclDropdown(
             Popup(
                 alignment = Alignment.TopStart,
                 offset = IntOffset(0, anchorHeight + with(density) { 4.dp.roundToPx() }),
-                onDismissRequest = { expanded = false },
+                onDismissRequest = {
+                    logger.debug("PclDropdown popup dismissed by user")
+                    expanded = false
+                },
                 properties = PopupProperties(
                     focusable = true,
                     dismissOnClickOutside = true,
@@ -121,6 +138,7 @@ fun <T> PclDropdown(
                             label = optionLabel(option),
                             selected = option == selected,
                             onClick = {
+                                logger.debug("PclDropdown option selected: {}", option)
                                 onSelectedChange(option)
                                 expanded = false
                             }
@@ -138,6 +156,7 @@ private fun PclDropdownItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    logger.trace("PclDropdownItem composed label={} selected={}", label, selected)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val backgroundColor by animateColorAsState(
@@ -160,7 +179,10 @@ private fun PclDropdownItem(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    logger.trace("PclDropdownItem clicked label={} selected={}", label, selected)
+                    onClick()
+                }
             )
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically

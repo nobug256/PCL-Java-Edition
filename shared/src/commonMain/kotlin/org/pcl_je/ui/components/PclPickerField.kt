@@ -39,6 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * 下拉框 / 日期 / 时间选择器共用的触发器外观。
@@ -53,6 +57,7 @@ internal fun PclPickerField(
     isPlaceholder: Boolean = false,
     trailing: @Composable () -> Unit,
 ) {
+    logger.trace("PclPickerField composed text={} enabled={} expanded={} isPlaceholder={}", text, enabled, expanded, isPlaceholder)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val borderColor by animateColorAsState(
@@ -82,7 +87,10 @@ internal fun PclPickerField(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
-                onClick = onClick
+                onClick = {
+                    logger.debug("PclPickerField clicked text={} enabled={} expanded={}", text, enabled, expanded)
+                    onClick()
+                }
             )
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -113,6 +121,7 @@ internal fun PclSmallIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    logger.trace("PclSmallIconButton composed enabled={}", enabled)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val backgroundColor by animateColorAsState(
@@ -130,7 +139,10 @@ internal fun PclSmallIconButton(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
-                onClick = onClick
+                onClick = {
+                    logger.debug("PclSmallIconButton clicked enabled={}", enabled)
+                    onClick()
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -144,6 +156,7 @@ internal fun PclChevronIcon(
     modifier: Modifier = Modifier,
     color: Color = PclControlPalette.textSecondary,
 ) {
+    logger.trace("PclChevronIcon composed expanded={}", expanded)
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = tween(160),
@@ -169,6 +182,7 @@ internal fun PclCalendarIcon(
     modifier: Modifier = Modifier,
     color: Color = PclControlPalette.textSecondary,
 ) {
+    logger.trace("PclCalendarIcon composed")
     Canvas(modifier = modifier.size(16.dp)) {
         val stroke = 1.6.dp.toPx()
         val left = size.width * 0.14f
@@ -220,6 +234,7 @@ internal fun PclClockIcon(
     modifier: Modifier = Modifier,
     color: Color = PclControlPalette.textSecondary,
 ) {
+    logger.trace("PclClockIcon composed")
     Canvas(modifier = modifier.size(16.dp)) {
         val stroke = 1.6.dp.toPx()
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -252,6 +267,7 @@ internal fun PclClockIcon(
  */
 @Composable
 internal fun ControlTypeLabel(text: String) {
+    logger.trace("ControlTypeLabel composed text={}", text)
     Text(
         text = text,
         color = PclControlPalette.textMuted,

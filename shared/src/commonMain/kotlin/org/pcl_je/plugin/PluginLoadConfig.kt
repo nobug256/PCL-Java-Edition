@@ -1,5 +1,10 @@
 package org.pcl_je.plugin
 
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
+
 /**
  * 插件加载配置。可以完全在代码里构造，也可以由 jvmMain 的 `PluginConfigLoader` 从 JSON 文件读取。
  *
@@ -23,6 +28,13 @@ data class PluginLoadConfig(
     /** true 时，任何插件加载/注册异常都会直接中断启动；false 时记录日志并跳过该插件。 */
     val failOnError: Boolean = false
 ) {
+    init {
+        logger.debug(
+            "PluginLoadConfig created: scanClasspath={} scanPackages={} pluginDirectories={} disabledPlugins={} failOnError={}",
+            scanClasspath, scanPackages, pluginDirectories, disabledPlugins, failOnError
+        )
+    }
+
     companion object {
         val DEFAULT = PluginLoadConfig()
     }

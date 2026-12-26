@@ -1,5 +1,10 @@
 package org.pcl_je.plugin
 
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
+
 /**
  * ========== 插件声明注解 ==========
  *
@@ -42,6 +47,16 @@ annotation class PclPage(
     val sidebarWidthDp: Int = 0,
     /** 启动时默认选中的页面；存在多个时取 order 最小者。 */
     val isDefault: Boolean = false,
+    /**
+     * 页面使用的标题栏 ID（[PclTitleBar.id]）。
+     * 留空表示使用默认标题栏；找不到指定 ID 时会在日志中输出警告并回退到默认标题栏。
+     */
+    val titleBarId: String = "",
+    /**
+     * 是否作为顶级页面：true 时会出现在默认标题栏的页面导航中，也可以被 PageNavigator.selectRoot 选中；
+     * false 表示只能通过 PageScope.push 打开的页面（例如实例设置这类详情子页）。
+     */
+    val topLevel: Boolean = true,
     val enabled: Boolean = true,
     /** 所属插件 ID；留空表示核心贡献，始终注册。 */
     val plugin: String = ""
@@ -67,7 +82,7 @@ annotation class PclTitleBar(
     /** 标题栏唯一 ID；留空时使用 `titlebar:<全限定类名>`。 */
     val id: String = "",
     val order: Int = 0,
-    /** 未指定页面标题栏时的默认标题栏；存在多个时取 order 最小者。 */
+    /** 页面未指定 titleBarId（或其指向的标题栏不存在）时使用的默认标题栏；存在多个时取 order 最小者。 */
     val isDefault: Boolean = false,
     val enabled: Boolean = true,
     val plugin: String = ""
@@ -77,7 +92,13 @@ annotation class PclTitleBar(
 enum class TitleBarButtonPosition {
     START,
     CENTER,
-    END
+    END;
+
+    companion object {
+        init {
+            logger.trace("TitleBarButtonPosition initialized: {}", entries.joinToString())
+        }
+    }
 }
 
 /** 声明一个标题栏按钮贡献点，必须实现 [TitleBarButtonContribution]。 */

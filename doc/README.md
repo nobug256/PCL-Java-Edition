@@ -16,9 +16,10 @@
 | 文档 | 内容 | 适合谁 |
 | --- | --- | --- |
 | [plugin/README.md](plugin/README.md) | 插件文档引导：目录结构、按任务快速检索、模块与包、设计约束 | 所有插件开发者 |
-| [plugin/tutorial.md](plugin/tutorial.md) | 插件教程：从零创建一个可运行的外部 jar 插件（模块配置、四类贡献点、自定义标题栏、打包与排查） | 插件开发者 |
+| [plugin/tutorial.md](plugin/tutorial.md) | 插件教程：从零创建一个可运行的外部 jar 插件（模块配置、四类贡献点、子页面与导航、自定义标题栏、打包与排查） | 插件开发者 |
 | [plugin/annotation/README.md](plugin/annotation/README.md) | 注解速查与公共规则；每个注解一篇：`PclPlugin` / `PclPage` / `PclSidebar` / `PclTitleBar` / `PclTitleBarButton` | 插件开发者 |
-| [plugin/components/README.md](plugin/components/README.md) | 组件速查；接口与作用域、描述符、注册表、生命周期、配置、加载器、`PclApp`、`DefaultTitleBar`、按钮基类、内置 ID、异常与日志 | 插件开发者 / 贡献者 |
+| [plugin/components/README.md](plugin/components/README.md) | 组件速查；接口与作用域、描述符、导航（`PageScope` / `PageSession` / `PageNavigator`）、注册表、生命周期、配置、加载器、`PclApp`、`DefaultTitleBar`、`DetailTitleBar`、按钮基类、内置 ID、异常与 Log4j 日志 | 插件开发者 / 贡献者 |
+| [plugin/components/Config.md](plugin/components/Config.md) | 通用 JSON 配置 API：`Config`、`ConfigNode`、`json()` / `toJson()`、类型转换、持久化与日志 | 插件开发者 |
 | [naming-conventions.md](naming-conventions.md) | 包、类、文件、注解参数、贡献点 ID、资源与配置的命名约定 | 所有贡献者 |
 | [contributing.md](contributing.md) | 开发环境、分支与提交规范、PR 检查清单、架构约束、新增扩展点的流程 | 所有贡献者 |
 
@@ -43,17 +44,20 @@ doc/
    │  └─ PclTitleBarButton.md
    └─ components/             # 组件、接口、注册表、加载器、宿主 UI
       ├─ README.md
+      ├─ Config.md
       ├─ Contributions.md
       ├─ Descriptors.md
+      ├─ Navigation.md
       ├─ PclRegistries.md
       ├─ PluginManager.md
       ├─ PluginConfigLoader.md
       ├─ PluginLoader.md
       ├─ PclApp.md
       ├─ DefaultTitleBar.md
+      ├─ DetailTitleBar.md
       ├─ IconTitleBarButtonContribution.md
       ├─ BuiltinContributions.md
-      └─ LoggingAndErrors.md
+      └─ Log4jAndErrors.md
 ```
 
 ## 推荐阅读顺序

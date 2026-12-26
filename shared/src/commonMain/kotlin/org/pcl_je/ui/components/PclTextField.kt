@@ -31,6 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * PCL 风格单行文本输入框。
@@ -43,6 +47,7 @@ import androidx.compose.ui.unit.sp
  * @param leadingIcon 可选的左侧图标
  * @param trailingIcon 可选的右侧图标
  */
+@Suppress("DEPRECATION")
 @Composable
 fun PclTextField(
     value: String,
@@ -56,6 +61,7 @@ fun PclTextField(
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
+    logger.trace("PclTextField composed label={} enabled={} readOnly={} isError={} valueLength={}", label, enabled, readOnly, isError, value.length)
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val hovered by interactionSource.collectIsHoveredAsState()
@@ -90,7 +96,10 @@ fun PclTextField(
 
         BasicTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = { newValue ->
+                logger.debug("PclTextField value changed label={} length={}", label, newValue.length)
+                onValueChange(newValue)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(40.dp)

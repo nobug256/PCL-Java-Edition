@@ -39,6 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * 时间值。
@@ -50,9 +54,11 @@ data class PclTime(
     init {
         require(hour in 0..23) { "hour must be in 0..23" }
         require(minute in 0..59) { "minute must be in 0..59" }
+        logger.trace("PclTime created hour={} minute={}", hour, minute)
     }
 
     fun formatted(use24Hour: Boolean = true): String {
+        logger.trace("PclTime.formatted hour={} minute={} use24Hour={}", hour, minute, use24Hour)
         if (use24Hour) {
             return "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
         }
@@ -89,13 +95,21 @@ fun PclTimePicker(
     val safeStep = minuteStep.coerceIn(1, 59)
     val minutes = remember(safeStep) { (0..59 step safeStep).toList() }
     val hours = remember { (0..23).toList() }
+    logger.trace("PclTimePicker composed value={} enabled={} use24Hour={} minuteStep={} expanded={}", value.formatted(use24Hour), enabled, use24Hour, safeStep, expanded)
 
     Box(
         modifier = modifier.onSizeChanged { anchorHeight = it.height }
     ) {
         PclPickerField(
             text = value.formatted(use24Hour = use24Hour),
-            onClick = { if (enabled) expanded = !expanded },
+            onClick = {
+                if (enabled) {
+                    expanded = !expanded
+                    logger.debug("PclTimePicker toggled expanded={}", expanded)
+                } else {
+                    logger.debug("PclTimePicker click ignored, disabled")
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             expanded = expanded,
@@ -106,7 +120,10 @@ fun PclTimePicker(
             Popup(
                 alignment = Alignment.TopStart,
                 offset = IntOffset(0, anchorHeight + with(density) { 4.dp.roundToPx() }),
-                onDismissRequest = { expanded = false },
+                onDismissRequest = {
+                    logger.debug("PclTimePicker popup dismissed by user")
+                    expanded = false
+                },
                 properties = PopupProperties(
                     focusable = true,
                     dismissOnClickOutside = true,
@@ -125,6 +142,7 @@ fun PclTimePicker(
                         values = hours,
                         selected = value.hour,
                         onSelect = { hour ->
+                            logger.debug("PclTimePicker hour selected: {}", hour)
                             onValueChange(PclTime(hour = hour, minute = value.minute))
                         }
                     )
@@ -134,6 +152,7 @@ fun PclTimePicker(
                         values = minutes,
                         selected = value.minute,
                         onSelect = { minute ->
+                            logger.debug("PclTimePicker minute selected: {}", minute)
                             onValueChange(PclTime(hour = value.hour, minute = minute))
                         }
                     )
@@ -150,6 +169,7 @@ private fun TimeColumn(
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
+    logger.trace("TimeColumn composed title={} selected={} items={}", title, selected, values.size)
     Column(modifier = Modifier.width(72.dp)) {
         Text(
             text = title,
@@ -190,7 +210,10 @@ private fun TimeColumn(
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
-                            onClick = { onSelect(item) }
+                            onClick = {
+                                logger.debug("TimeColumn item clicked title={} item={}", title, item)
+                                onSelect(item)
+                            }
                         ),
                     contentAlignment = Alignment.Center
                 ) {

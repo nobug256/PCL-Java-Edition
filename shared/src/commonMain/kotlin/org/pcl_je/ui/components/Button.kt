@@ -1,15 +1,12 @@
 package org.pcl_je.ui.components
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,13 +24,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import org.pcl_je.ui.graphics.svgStringToPainter
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * @param modifier   width 和 height  modifier 在此没有实际作用，定义宽高请使用 width 和 height
@@ -83,9 +82,13 @@ fun Button(
     svgPadding: Dp = 5.dp
 ) {
     var hoverProgress by remember { mutableFloatStateOf(0f) }
+    logger.trace("Button composed text={} width={} height={} hasSvg={}", text, width, height, svgWidth != null)
     RippleBox(
         modifier = modifier.width(if (svgWidth != null) svgWidth.dp+svgPadding+width else width).height(height),
-        onClick = onClick,
+        onClick = {
+            logger.debug("Button clicked text={}", text)
+            onClick()
+        },
         backgroundColor = backgroundColor,
         hoverColor = hoverColor,
         pressColor = pressColor,
@@ -95,7 +98,9 @@ fun Button(
         shape = shape,
         hoverExpandMillis = hoverExpandMillis,
         onHover = {
-            hover ->  hoverProgress = hover
+            hover ->
+            logger.trace("Button hover text={} progress={}", text, hover)
+            hoverProgress = hover
         }
     ) {
 

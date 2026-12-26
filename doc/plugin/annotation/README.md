@@ -1,50 +1,48 @@
-# 注解（annotation）
+# 注解目录
 
-本目录按注解拆分插件 API 文档，每个文件对应一个运行期注解（含配套的枚举与接口说明）。
+PCL Java Edition 的插件体系以「**类 + 运行期注解**」声明插件与 UI 贡献点。本目录逐个说明注解，每个注解都配有完整示例；接口定义与宿主渲染细节见 [../components/README.md](../components/README.md)。
 
-## 速查表
+> [!NOTE]
+> 为什么注解类而不是注解函数：Compose 编译器会给 `@Composable` 函数生成额外的合成参数，运行期反射无法稳定调用。因此采用「注解类 + 实现接口」：加载器反射创建某个类的无参实例，再由 UI 宿主调用接口方法。
 
-| 注解 | 用途 | 实现接口 | 文档 |
-| --- | --- | --- | --- |
-| `@PclPlugin` | 声明插件入口与元数据 | `Plugin` | [PclPlugin.md](PclPlugin.md) |
-| `@PclPage` | 声明页面（自动进入导航） | `PageContribution` | [PclPage.md](PclPage.md) |
-| `@PclSidebar` | 声明侧边栏，按 `pageId` 挂载 | `SidebarContribution` | [PclSidebar.md](PclSidebar.md) |
-| `@PclTitleBar` | 声明标题栏 | `TitleBarContribution` | [PclTitleBar.md](PclTitleBar.md) |
-| `@PclTitleBarButton` | 声明标题栏按钮（含 `TitleBarButtonPosition`） | `TitleBarButtonContribution` / `IconTitleBarButtonContribution` | [PclTitleBarButton.md](PclTitleBarButton.md) |
+## 注解速查
 
-按任务找：
-
-- 我要让应用发现我的插件 → [`@PclPlugin`](PclPlugin.md)
-- 我要新增一个页面 / 导航按钮 → [`@PclPage`](PclPage.md)
-- 我要给页面加侧边栏 → [`@PclSidebar`](PclSidebar.md)
-- 我要换掉整个标题栏 → [`@PclTitleBar`](PclTitleBar.md)
-- 我要在标题栏加最小化 / 关闭 / 自定义按钮 → [`@PclTitleBarButton`](PclTitleBarButton.md)
+| 注解 | 标注的类必须实现 | 作用 | 注册到的表 | 默认 ID | 文档 |
+| --- | --- | --- | --- | --- | --- |
+| `@PclPlugin` | `Plugin` | 声明插件入口，参与生命周期与禁用控制 | 插件管理器 | 必须填 | [PclPlugin.md](PclPlugin.md) |
+| `@PclPage` | `PageContribution` | 声明页面（正文） | `registries.pages` | 必须填 | [PclPage.md](PclPage.md) |
+| `@PclSidebar` | `SidebarContribution` | 声明侧边栏 | `registries.sidebars` | 类全限定名 | [PclSidebar.md](PclSidebar.md) |
+| `@PclTitleBar` | `TitleBarContribution` | 声明整条标题栏 | `registries.titleBars` | `titlebar:<类全限定名>` | [PclTitleBar.md](PclTitleBar.md) |
+| `@PclTitleBarButton` | `TitleBarButtonContribution` | 声明标题栏按钮 | `registries.titleBarButtons` | 必须填 | [PclTitleBarButton.md](PclTitleBarButton.md) |
 
 ## 公共规则
 
-所有注解都是 `@Target(AnnotationTarget.CLASS)`、`@Retention(AnnotationRetention.RUNTIME)`：
+1. **必须有无参构造**：Kotlin 默认可访问的无参构造即可（`class DemoPage : PageContribution`）。没有无参构造的类无法被实例化，`@Core` 日志会出现 `failed to instantiate …`（日志格式见 [Log4jAndErrors](../components/Log4jAndErrors.md#log4j-日志规范)）。
+2. **ID 唯一且不能空白**：页面与按钮的 `id` 必填；同一张表内重复 ID 会抛 `RegisterConflictError`（继承 `Error`）。空白 ID 会抛 `IllegalArgumentException`。
+3. **`plugin` 归属**：贡献类的 `plugin` 留空表示「核心贡献」（不受 `disabledPlugins` 影响）；非空时必须与某个已注册插件的 `@PclPlugin.id` 完全一致，否则该贡献类会被跳过，`@Core` 记录 `skipped …: owning plugin '…' is not loaded`。
+4. **`enabled = false`**：该声明被整体跳过（对插件而言等效于加入 `disabledPlugins`）。
+5. **加载阶段注册**：贡献在启动时由加载器一次性注册，加载完成后注册表冻结，运行期不可增删（详见 [PluginLoader](../components/PluginLoader.md) 与 [PclRegistries](../components/PclRegistries.md)）。
+6. **注解参数是元数据**：`title`、`order`、`sidebarWidthDp` 等在注册时写入描述符，之后不会动态变化；需要运行时变化的值（如标题）请在 `Content` 中用 `PageScope.setTitle` 或 Compose 状态管理。
+7. **接口的 `iconSvg`**：加载器会把页面 / 按钮实现类的 `iconSvg` 属性读入对应描述符（`PageDescriptor.iconSvg`、`TitleBarButtonDescriptor.iconSvg`）。
 
-1. **标在类上，不标在 `@Composable` 函数上。** 类需要实现对应接口并提供可用的无参构造（`private` 也可，加载器会 `setAccessible(true)`）。Compose 编译器会给 Composable 函数生成额外合成参数，运行期反射无法稳定调用。
-2. **`plugin` 字段表示归属。** 填插件 ID 时，贡献点只在该插件成功注册后才会注册；留空（`""`）表示核心贡献，不依赖任何插件。`enabled = false` 或插件在 `disabledPlugins` 中时不会注册。
-3. **ID 全局唯一，重复会抛 `RegisterConflictError`。** 加载器在类级别捕获并记录该冲突（`failOnError = true` 时抛出）；后注册的那个贡献点被跳过。ID 命名遵循 [命名规则](../../naming-conventions.md)。
-4. **空 ID 的默认规则：** `@PclSidebar.id` 为空时使用类全限定名；`@PclTitleBar.id` 为空时为 `titlebar:<类全限定名>`；`@PclPage.id` / `@PclTitleBarButton.id` 必填；`@PclPlugin.id` 为空时回退为类全限定名。
-5. **`order` 越小越靠前。** 页面、侧边栏、标题栏默认 `isDefault` 选择与排序都基于 `(order, id)`。
-6. **贡献类需要是顶层类。** 加载器跳过类名含 `$` 的类（内部类、匿名类、lambda），请把贡献类声明在顶层。
+## 常用组合
 
-## 归属与跳过规则
+| 目标 | 需要的内容 |
+| --- | --- |
+| 添加一个顶级页面 | `@PclPlugin`（宿主已有则无需重复）+ `@PclPage(topLevel = true)` + `PageContribution` |
+| 添加一个带左侧栏的页面 | 上一个 + `@PclPage(sidebarWidthDp = 200)` + `@PclSidebar(pageId = …)` + `SidebarContribution` |
+| 添加「实例设置」这类详情子页 | `@PclPage(topLevel = false, titleBarId = "pcl:titlebar/detail")` + `PageContribution`，在入口页 `scope.push(…)` |
+| 给内置页面挂侧边栏 | `@PclSidebar(pageId = "pcl:page/launch")` 等 |
+| 替换默认标题栏 | `@PclTitleBar(isDefault = true, order = -10)` + `TitleBarContribution`（用 `TitleBarButtonGroup` 渲染按钮） |
+| 给某个标题栏加图标按钮 | `@PclTitleBarButton(titleBarId = "pcl:titlebar/detail", position = START)` + `IconTitleBarButtonContribution` |
 
-加载器对每个注解贡献点依次检查：
+> [!TIP]
+> 只写贡献类时**不需要**每个类都加 `@PclPlugin`；一个插件只有一个入口类，页面/侧边栏/标题栏/按钮通过 `plugin = "<插件 id>"` 归属到它。
 
-1. 注解 `enabled == false` → 跳过；
-2. 注解 `plugin` 出现在配置 `disabledPlugins` 中 → 跳过；
-3. `plugin` 非空且不在「已成功注册的插件 ID 集合」中 → 跳过并记录 `owning plugin '...' is not loaded`；
-4. 类未实现对应接口或无法实例化 → 记录日志并跳过（`failOnError = true` 时抛出）；
-5. 注册表重复 ID → `RegisterConflictError`，被该类的注册流程捕获并记录（`failOnError = true` 时抛出）。
+## 相关
 
-`plugin = ""` 表示核心贡献（内置页面等），不依赖任何插件注册结果。
-
-## 下一步
-
-- 不知道怎么写完整插件：先看 [插件教程](../tutorial.md)。
-- 需要查宿主组件、接口、注册表、加载器：看 [组件目录](../components/README.md)。
-- 返回 [插件文档引导](../README.md) 或 [文档索引](../../README.md)。
+- 编写步骤示例：[插件教程](../tutorial.md)
+- 接口与作用域：[Contributions](../components/Contributions.md)
+- 页面导航（`PageScope`、`push`、`setTitle`）：[Navigation](../components/Navigation.md)
+- 页面标题栏解析：[PclRegistries.titleBarFor](../components/PclRegistries.md#titlebarfor)
+- 返回 [插件文档引导](../README.md) · [文档索引](../../README.md)

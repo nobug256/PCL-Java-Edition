@@ -26,6 +26,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * PCL 风格进度条。
@@ -43,6 +47,7 @@ fun PclProgressBar(
     indeterminate: Boolean = false,
     showLabel: Boolean = false,
 ) {
+    logger.trace("PclProgressBar composed progress={} height={} indeterminate={} showLabel={}", progress, height, indeterminate, showLabel)
     if (indeterminate) {
         val infiniteTransition = rememberInfiniteTransition(label = "progressIndeterminate")
         val offset by infiniteTransition.animateFloat(
@@ -113,6 +118,7 @@ private fun ProgressTrack(
     fraction: Float = 0f,
     indeterminateOffset: Float? = null,
 ) {
+    logger.trace("ProgressTrack composed fraction={} indeterminate={}", fraction, indeterminateOffset)
     Canvas(modifier = modifier.height(height)) {
         val radius = CornerRadius(size.height / 2f)
         val trackColor = Color.White.copy(alpha = 0.10f)

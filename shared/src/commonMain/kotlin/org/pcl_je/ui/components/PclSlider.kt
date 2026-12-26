@@ -30,6 +30,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * PCL 风格滑块，支持点击定位和拖动。
@@ -55,6 +59,7 @@ fun PclSlider(
         else ((v * 10f).roundToInt() / 10f).toString()
     },
 ) {
+    logger.trace("PclSlider composed value={} range={}..{} steps={} enabled={}", value, valueRange.start, valueRange.endInclusive, steps, enabled)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val currentOnValueChange by rememberUpdatedState(onValueChange)
@@ -94,7 +99,9 @@ fun PclSlider(
                             } else {
                                 rawValue
                             }
-                            currentOnValueChange(snapped.coerceIn(start, end))
+                            val nextValue = snapped.coerceIn(start, end)
+                            logger.debug("PclSlider value changed to {}", nextValue)
+                            currentOnValueChange(nextValue)
                         }
 
                         val down = awaitFirstDown(requireUnconsumed = false)

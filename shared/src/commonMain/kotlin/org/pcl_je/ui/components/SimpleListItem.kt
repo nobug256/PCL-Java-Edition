@@ -6,8 +6,6 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -16,10 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,14 +23,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.pcl_je.ui.theme.longMaoBlue
 import org.pcl_je.ui.theme.textColor
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 @Composable
 fun SimpleListItem(onClick: () -> Unit, text: String, selected: Boolean = false) {
+    logger.trace("SimpleListItem composed text={} selected={}", text, selected)
 
     val targetOffset =  if (selected) 0.dp else (-10).dp
 
     val widthAnim = remember { Animatable(0.dp, Dp.VectorConverter) }
     LaunchedEffect(targetOffset) {
+        logger.debug("SimpleListItem offset animation start text={} selected={} target={}", text, selected, targetOffset)
         widthAnim.animateTo(
             targetValue = targetOffset,
             animationSpec = tween(220, easing = EaseInOutExpo)
@@ -54,7 +55,10 @@ fun SimpleListItem(onClick: () -> Unit, text: String, selected: Boolean = false)
                 .align(Alignment.CenterStart)
         )
         Button(
-            onClick = onClick,
+            onClick = {
+                logger.debug("SimpleListItem clicked text={} selected={}", text, selected)
+                onClick()
+            },
             text = text,
             width = 130.dp,
             height = 30.dp,

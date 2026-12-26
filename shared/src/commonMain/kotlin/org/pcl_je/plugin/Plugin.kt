@@ -1,5 +1,10 @@
 package org.pcl_je.plugin
 
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val coreLogger: Logger = LogManager.getLogger("Core")
+
 /**
  * 插件生命周期接口。
  *
@@ -11,13 +16,19 @@ package org.pcl_je.plugin
  */
 interface Plugin {
     /** 插件被加载时调用，此时可以访问 [PluginContext.registries] 手动注册贡献点。 */
-    fun onLoad(context: PluginContext) {}
+    fun onLoad(context: PluginContext) {
+        coreLogger.trace("Plugin.onLoad default: plugin={}", context.pluginId)
+    }
 
     /** 插件启用时调用；运行期再次启用也会调用。 */
-    fun onEnable() {}
+    fun onEnable() {
+        coreLogger.trace("Plugin.onEnable default")
+    }
 
     /** 插件停用时调用；应用退出或运行期禁用时调用。 */
-    fun onDisable() {}
+    fun onDisable() {
+        coreLogger.trace("Plugin.onDisable default")
+    }
 }
 
 data class PluginMetadata(
@@ -26,7 +37,11 @@ data class PluginMetadata(
     val version: String = "1.0.0",
     val description: String = "",
     val order: Int = 0
-)
+) {
+    init {
+        coreLogger.trace("PluginMetadata created: id={} name={} version={} order={}", id, name, version, order)
+    }
+}
 
 enum class PluginState {
     /** 已注册，尚未执行 onLoad / onEnable。 */
@@ -34,7 +49,13 @@ enum class PluginState {
     ENABLED,
     DISABLED,
     /** 加载或生命周期回调抛出异常。 */
-    FAILED
+    FAILED;
+
+    companion object {
+        init {
+            coreLogger.trace("PluginState initialized: {}", entries.joinToString())
+        }
+    }
 }
 
 data class PluginInfo(
@@ -42,9 +63,14 @@ data class PluginInfo(
     val state: PluginState,
     /** 插件类的来源（类名或 jar 路径），便于排查问题。 */
     val source: String = ""
-)
+) {
+    init {
+        coreLogger.trace("PluginInfo created: id={} state={} source={}", metadata.id, state, source)
+    }
+}
 
 /** 插件运行期上下文。 */
+@Suppress("DEPRECATION")
 class PluginContext(
     val pluginId: String,
     /** 全局注册表，可在 [Plugin.onLoad] 中手动注册贡献点。 */
@@ -54,17 +80,17 @@ class PluginContext(
     /** 当前加载配置。 */
     val config: PluginLoadConfig,
     val logger: PluginLogger = PluginLogger(pluginId)
-)
-
-/** 轻量日志封装，统一输出格式，后续可替换为项目日志库。 */
-class PluginLogger(private val pluginId: String) {
-    fun info(message: String) = println("[plugin:$pluginId] $message")
-    fun warn(message: String) = println("[plugin:$pluginId][WARN] $message")
-    fun error(message: String, cause: Throwable? = null) {
-        println("[plugin:$pluginId][ERROR] $message")
-        cause?.printStackTrace()
+) {
+    init {
+        coreLogger.trace("PluginContext created: pluginId={} dataDirectory={}", pluginId, dataDirectory)
     }
 }
 
+
+
 /** 贡献点 / 插件 ID 冲突时抛出的异常。 */
-class RegisterConflictError(message: String) : Error(message)
+class RegisterConflictError(message: String) : Error(message) {
+    init {
+        coreLogger.error("RegisterConflictError: $message")
+    }
+}

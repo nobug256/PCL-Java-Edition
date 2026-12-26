@@ -3,12 +3,9 @@ package org.pcl_je.ui.plugin.host
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -20,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import org.pcl_je.plugin.TitleBarButtonPosition
 import org.pcl_je.plugin.TitleBarButtonScope
 import org.pcl_je.plugin.TitleBarScope
@@ -28,9 +27,12 @@ import org.pcl_je.ui.theme.longMaoBlue
 import org.pcl_je.ui.theme.titleColor
 import org.pcl_je.ui.theme.white
 
+private val logger: Logger = LogManager.getLogger("Core")
+
 /**
- * 默认标题栏组合：应用标题 + 页面导航按钮 + 三个分区的扩展按钮。
+ * 默认标题栏组合：应用标题 + 顶级页面导航按钮 + 三个分区的扩展按钮。
  *
+ * 页面导航只展示 [TitleBarScope.pages]（即 `topLevel = true` 的页面）。
  * 自定义标题栏（[org.pcl_je.plugin.TitleBarContribution]）可以直接调用本函数复用完整布局，
  * 也可以只调用 [TitleBarButtonGroup] 在自有布局中嵌入扩展按钮。
  */
@@ -38,6 +40,7 @@ import org.pcl_je.ui.theme.white
 fun DefaultTitleBar(scope: TitleBarScope) {
     val selectedId = scope.selectedPageId
     val iconSize = 18.0f
+    logger.trace("rendering DefaultTitleBar: titleBarId={}, selectedPageId={}", scope.titleBarId, selectedId)
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 左侧：应用标题 + START 分区按钮
@@ -67,7 +70,10 @@ fun DefaultTitleBar(scope: TitleBarScope) {
                 val isSelected = page.id == selectedId
                 val hasIcon = !page.iconSvg.isNullOrBlank()
                 Button(
-                    onClick = { scope.selectPage(page.id) },
+                    onClick = {
+                        logger.debug("title bar page selected: titleBarId={}, pageId={}, previousPageId={}", scope.titleBarId, page.id, selectedId)
+                        scope.selectPage(page.id)
+                    },
                     modifier = Modifier
                         .widthIn(min = 64.dp)
                         .padding(horizontal = 4.dp),
@@ -111,14 +117,18 @@ fun DefaultTitleBar(scope: TitleBarScope) {
 /** 渲染挂载到当前标题栏某一分区的扩展按钮。 */
 @Composable
 fun TitleBarButtonGroup(scope: TitleBarScope, position: TitleBarButtonPosition) {
+    logger.trace("rendering TitleBarButtonGroup: titleBarId={}, position={}, selectedPageId={}", scope.titleBarId, position, scope.selectedPageId)
     scope.buttons(position).forEach { descriptor ->
+        logger.trace("mounting title bar button: titleBarId={}, position={}, buttonId={}", scope.titleBarId, position, descriptor.id)
         key(descriptor.id) {
             val buttonScope = TitleBarButtonScope(
                 titleBarId = scope.titleBarId,
                 selectedPageId = scope.selectedPageId,
                 window = scope.window,
                 descriptor = descriptor,
-                registries = scope.registries
+                registries = scope.registries,
+                route = scope.route,
+                navigator = scope.navigator
             )
             descriptor.content(buttonScope)
         }

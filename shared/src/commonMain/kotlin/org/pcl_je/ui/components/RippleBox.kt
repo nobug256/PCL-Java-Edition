@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
@@ -25,6 +24,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.hypot
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 
 @Composable
@@ -69,6 +72,7 @@ fun RippleBox(
 
     val indication = remember(pressColor) { ripple(color = pressColor) }
 
+    logger.trace("RippleBox composed hovered={} hoverProgress={} disableHoverAnimation={} disableClickAnimation={}", isHovered, hoverProgress, disableHoverAnimation, disableClickAnimation)
 
     onHover.invoke(hoverProgress)
 
@@ -82,11 +86,15 @@ fun RippleBox(
                         while (true) {
                             val event = awaitPointerEvent()
                             when (event.type) {
-                                PointerEventType.Enter ->
+                                PointerEventType.Enter -> {
                                     enterPosition = event.changes.firstOrNull()?.position
+                                    logger.trace("RippleBox pointer enter at {}", enterPosition)
+                                }
 
-                                PointerEventType.Exit ->
+                                PointerEventType.Exit -> {
                                     exitPosition = event.changes.firstOrNull()?.position
+                                    logger.trace("RippleBox pointer exit at {}", exitPosition)
+                                }
                             }
                         }
                     }
@@ -116,7 +124,10 @@ fun RippleBox(
             .clickable(
                 interactionSource = interactionSource,
                 indication = if (!disableClickAnimation) indication else null,
-                onClick = onClick
+                onClick = {
+                    logger.debug("RippleBox clicked")
+                    onClick()
+                }
             ),
         content = content
     )

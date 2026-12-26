@@ -57,7 +57,7 @@ shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/    JVM 加载器：扫描、
 
 必须遵守的规则：
 
-1. **依赖方向**：`org.pcl_je.plugin` 不依赖 `org.pcl_je.ui`；`ui.plugin.host` 只依赖 `plugin` 与通用 UI，**不得 import `ui.pages` 或 `ui.plugin.builtin`**；`ui.plugin.builtin` 才可以引用具体页面实现。
+1. **依赖方向**：`org.pcl_je.plugin` 不依赖 `org.pcl_je.ui`；`ui.plugin.host` 只依赖 `plugin` 与通用 UI，**不得 import `ui.pages` 或 `ui.plugin.builtin`**；`ui.plugin.builtin` 才可以引用具体页面实现。页面栈、路由与作用域属于 `org.pcl_je.plugin` 的 `Navigation.kt`，宿主只负责调用 `PageNavigator`。
 2. **宿主不写特判**：不要在 `PclApp`、`DefaultTitleBar` 中按页面 ID / 插件 ID 写 `if/when` 分支；需要新能力就扩展注册表、描述符或作用域。
 3. **用注解声明贡献点**：新增或修改内置内容时，优先在实现类上加 `@PclPage` / `@PclSidebar` / `@PclTitleBar` / `@PclTitleBarButton`，让加载器统一注册；不要把贡献点硬编码进宿主。
 4. **加载后只读**：`PluginLoader` 在 `loadAll()` 之后会冻结注册表，运行期不能再注册贡献点；动态行为（计数、刷新、下载状态等）应放在插件自己的 Compose state 或状态对象中。
@@ -109,7 +109,7 @@ shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/    JVM 加载器：扫描、
 1. 在 `ui/pages/` 实现页面和（可选的）侧边栏 Composable，不涉及注册逻辑。
 2. 在 `ui/plugin/builtin/BuiltinPages.kt` 添加 `@PclPage` 贡献类（需要侧边栏时再添加 `@PclSidebar` 贡献类），并把 ID 常量放进 `BuiltinPageIds` / `BuiltinSidebarIds`。
 3. 需要的参数（`title`、`order`、`sidebarWidthDp`、`isDefault`）在注解里声明；页面切换动画、侧边栏宽度动画由宿主统一处理。
-4. **不要**修改 `PclApp.kt` 来「注册」这个页面：只要注解被加载器扫描到，它就会自动出现在默认标题栏的导航中。
+4. **不要**修改 `PclApp.kt` 来「注册」这个页面：只要注解被加载器扫描到，它就会自动出现在默认标题栏的导航中。如果页面是子页面性质，把 `topLevel` 设为 `false` 并给它指定 `titleBarId`（如 `pcl:titlebar/detail`），再从其他页面用 `scope.push(...)` 打开；导航模型与示例见 [Navigation](plugin/components/Navigation.md)。
 5. 运行应用确认页面显示与侧边栏宽度动画正常，必要时在 `PluginLoaderTest` 中补充断言。
 
 ## 8. 测试
@@ -141,7 +141,7 @@ shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/    JVM 加载器：扫描、
 - 操作系统与 JDK 版本、启动命令；
 - 期望行为与实际行为；
 - 可复现步骤（例如放入了哪个插件 jar、`plugins.json` 的内容，**去掉私人路径与敏感信息**）；
-- 启动日志中带 `[plugin]`、`[plugin-loader]`、`[plugin-config]` 前缀的输出片段。
+- 启动日志中由 Log4j 输出的片段（格式 `@$name [$class.$functionName:$line $logLevel](yyyy-mm-dd HH:MM:SS'MS) $message`，宿主核心的 `$name` 为 `Core`，插件为插件显示名）。
 
 **功能建议**请说明使用场景、现有扩展点为何不满足，以及期望的配置或 API 形态；愿意提交 PR 的话也请注明。
 

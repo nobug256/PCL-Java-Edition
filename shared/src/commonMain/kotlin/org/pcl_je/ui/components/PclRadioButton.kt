@@ -28,6 +28,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * PCL 风格单选框，通常配合 [PclRadioGroup] 使用。
@@ -40,6 +44,7 @@ fun PclRadioButton(
     text: String? = null,
     enabled: Boolean = true,
 ) {
+    logger.trace("PclRadioButton composed selected={} text={} enabled={}", selected, text, enabled)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
 
@@ -70,7 +75,10 @@ fun PclRadioButton(
                 indication = null,
                 enabled = enabled,
                 role = Role.RadioButton,
-                onClick = onClick
+                onClick = {
+                    logger.debug("PclRadioButton clicked selected={} text={} enabled={}", selected, text, enabled)
+                    onClick()
+                }
             )
             .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -120,6 +128,7 @@ fun <T> PclRadioGroup(
     horizontal: Boolean = false,
     label: (T) -> String = { it.toString() },
 ) {
+    logger.trace("PclRadioGroup composed options={} selected={} enabled={} horizontal={}", options.size, selected, enabled, horizontal)
     if (horizontal) {
         Row(
             modifier = modifier,
@@ -129,7 +138,10 @@ fun <T> PclRadioGroup(
             options.forEach { option ->
                 PclRadioButton(
                     selected = option == selected,
-                    onClick = { onSelectedChange(option) },
+                    onClick = {
+                        logger.debug("PclRadioGroup option clicked: {}", label(option))
+                        onSelectedChange(option)
+                    },
                     text = label(option),
                     enabled = enabled
                 )
@@ -143,7 +155,10 @@ fun <T> PclRadioGroup(
             options.forEach { option ->
                 PclRadioButton(
                     selected = option == selected,
-                    onClick = { onSelectedChange(option) },
+                    onClick = {
+                        logger.debug("PclRadioGroup option clicked: {}", label(option))
+                        onSelectedChange(option)
+                    },
                     text = label(option),
                     enabled = enabled
                 )

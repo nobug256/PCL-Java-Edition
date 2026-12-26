@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * PCL 风格的界面内嵌弹窗。
@@ -68,6 +71,7 @@ fun PclDialog(
     backgroundColor: Color = Color.Black.copy(alpha = 0.2f),
     tintColor: Color = PclControlPalette.accent
 ) {
+    logger.trace("PclDialog composed visible={} title={} width={} dismissOnBackdropClick={}", visible, title, width, dismissOnBackdropClick)
     val transition = updateTransition(targetState = visible, label = "PclDialogTransition")
 
     val scrimAlpha by transition.animateFloat(
@@ -108,7 +112,10 @@ fun PclDialog(
     ) { isVisible -> if (isVisible) 0f else -7f }
 
     // 隐藏后继续保留几帧动画，直到遮罩和卡片完全淡出。
-    if (!visible && scrimAlpha <= 0.001f && cardAlpha <= 0.001f) return
+    if (!visible && scrimAlpha <= 0.001f && cardAlpha <= 0.001f) {
+        logger.trace("PclDialog hidden, skip composition title={}", title)
+        return
+    }
 
     val shape = RoundedCornerShape(12.dp)
     val backdropInteraction = remember { MutableInteractionSource() }
@@ -123,7 +130,12 @@ fun PclDialog(
                     indication = null,
                     enabled = visible,
                     onClick = {
-                        if (dismissOnBackdropClick) onDismissRequest()
+                        if (dismissOnBackdropClick) {
+                            logger.debug("PclDialog backdrop clicked, dismiss title={}", title)
+                            onDismissRequest()
+                        } else {
+                            logger.trace("PclDialog backdrop clicked, dismiss disabled title={}", title)
+                        }
                     }
                 )
         )

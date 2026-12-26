@@ -30,6 +30,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * PCL 风格复选框。
@@ -47,18 +51,10 @@ fun PclCheckBox(
     text: String? = null,
     enabled: Boolean = true,
 ) {
+    logger.trace("PclCheckBox composed checked={} enabled={} text={}", checked, enabled, text)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
 
-    val backgroundColor by animateColorAsState(
-        targetValue = when {
-            checked -> if (enabled) PclControlPalette.accent else PclControlPalette.accent.copy(alpha = 0.4f)
-            hovered && enabled -> Color.White.copy(alpha = 0.08f)
-            else -> PclControlPalette.field
-        },
-        animationSpec = tween(150),
-        label = "checkBoxBackground"
-    )
     val borderColor by animateColorAsState(
         targetValue = when {
             checked -> if (enabled) PclControlPalette.accent else PclControlPalette.accent.copy(alpha = 0.4f)
@@ -83,7 +79,10 @@ fun PclCheckBox(
                 indication = null,
                 enabled = enabled,
                 role = Role.Checkbox,
-                onValueChange = onCheckedChange
+                onValueChange = { newValue ->
+                    logger.debug("PclCheckBox toggled checked={} text={} enabled={}", newValue, text, enabled)
+                    onCheckedChange(newValue)
+                }
             )
             .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically

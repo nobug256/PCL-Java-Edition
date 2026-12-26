@@ -19,9 +19,13 @@ import org.pcl_je.plugin.TitleBarButtonContribution
 import org.pcl_je.plugin.TitleBarButtonDescriptor
 import org.pcl_je.plugin.TitleBarContribution
 import org.pcl_je.plugin.TitleBarDescriptor
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import java.io.File
 import java.net.URLClassLoader
 import java.util.jar.JarFile
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /** 插件加载产出：注册表、生命周期管理器与已加载插件列表。 */
 data class LoadedPlugins(
@@ -31,15 +35,23 @@ data class LoadedPlugins(
     /** 外部 jar 的类加载器；退出时由 [close] 释放，避免 Windows 上 jar 文件被占用。 */
     internal val classLoader: URLClassLoader? = null
 ) {
-    val plugins: List<PluginInfo> get() = manager.plugins()
+    val plugins: List<PluginInfo>
+        get() {
+            val list = manager.plugins()
+            logger.trace("访问已加载插件列表，数量={}", list.size)
+            return list
+        }
 
     /** 卸载全部插件并释放外部 jar 的类加载器与文件句柄。可重复调用。 */
     fun close() {
+        logger.info("开始卸载全部插件并释放插件类加载器，externalLoader=${classLoader != null}")
         manager.shutdown()
         try {
             classLoader?.close()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logger.warn("关闭插件类加载器失败: ${e.message}", e)
         }
+        logger.info("插件卸载与类加载器释放完成")
     }
 }
 
@@ -63,13 +75,31 @@ class PluginLoader(
 ) {
     private class Source(val className: String, val loader: ClassLoader, val origin: String)
 
+    init {
+        logger.debug(
+            "PluginLoader 初始化 scanClasspath=" + config.scanClasspath +
+                "，scanPackages=" + config.scanPackages +
+                "，pluginDirectories=" + config.pluginDirectories +
+                "，explicitPlugins=" + config.explicitPlugins +
+                "，disabledPlugins=" + config.disabledPlugins +
+                "，discoverContributions=" + config.discoverContributions +
+                "，failOnError=" + config.failOnError
+        )
+    }
+
     fun load(): LoadedPlugins {
+        logger.info(
+            "插件加载开始 scanClasspath=" + config.scanClasspath +
+                "，pluginDirectories=" + config.pluginDirectories +
+                "，explicitPlugins=" + config.explicitPlugins
+        )
         val registries = PclRegistries()
         val manager = PluginManager(registries, config, log)
         val sources = LinkedHashMap<String, Source>()
 
         // 1) 外部插件 jar（统一一个类加载器，插件间可互相依赖；父加载器优先，保证与宿主共享的 API 类型一致）
         val externalLoader = collectPluginJars()?.let { jars ->
+            logger.info("发现外部插件 jar 数量=${jars.size}：" + jars.joinToString { it.absolutePath })
             val urls = jars.map { it.toURI().toURL() }.toTypedArray()
             URLClassLoader(urls, rootClassLoader).also { loader ->
                 for (jar in jars) {
@@ -82,19 +112,25 @@ class PluginLoader(
 
         // 2) 应用 classpath（核心贡献 + 打包进应用的插件）
         if (config.scanClasspath) {
-            for ((className, origin) in classNamesOnClasspath()) {
+            val classpathCandidates = classNamesOnClasspath()
+            logger.debug("应用 classpath 候选类数量={}", classpathCandidates.size)
+            for ([className, origin] in classpathCandidates) {
                 if (config.scanPackages.none { className.startsWith("$it.") || className == it }) continue
                 sources.putIfAbsent(className, Source(className, rootClassLoader, origin))
             }
+        } else {
+            logger.debug("scanClasspath=false，跳过应用 classpath 扫描")
         }
 
         // 3) 显式插件类
         for (className in config.explicitPlugins) {
+            logger.debug("加入显式插件候选类 className={}", className)
             sources.putIfAbsent(
                 className,
                 Source(className, externalLoader ?: rootClassLoader, "explicit")
             )
         }
+        logger.debug("候选类总数={}", sources.size)
 
         val disabledPluginIds = config.disabledPlugins.toSet()
 
@@ -106,12 +142,14 @@ class PluginLoader(
                 pluginClasses[source.className] = clazz
             }
         }
+        logger.info("扫描到 @PclPlugin 候选类数量=${pluginClasses.size}")
         for ((className, clazz) in pluginClasses) {
             registerPlugin(className, clazz, disabledPluginIds, manager)
         }
         // explicitPlugins 里声明了 @PclPlugin 但不在候选集中的（几乎不会发生）兜底
         for (className in config.explicitPlugins) {
             if (pluginClasses.containsKey(className)) continue
+            logger.debug("兜底加载显式插件类 className={}", className)
             val loader = externalLoader ?: rootClassLoader
             val clazz = try {
                 Class.forName(className, false, loader)
@@ -129,18 +167,29 @@ class PluginLoader(
         // 第二遍：UI 贡献点
         if (config.discoverContributions) {
             val registeredPluginIds = manager.plugins().map { it.metadata.id }.toSet()
+            logger.debug("开始扫描 UI 贡献点，已注册插件 ID={}", registeredPluginIds)
             for (source in sources.values) {
                 val clazz = loadClass(source) ?: continue
                 registerContributions(clazz, source.className, registeredPluginIds, disabledPluginIds, registries)
             }
+        } else {
+            logger.debug("discoverContributions=false，跳过 UI 贡献点扫描")
         }
 
         // 生命周期
+        logger.info("执行插件生命周期 loadAll，插件数=${manager.plugins().size}")
         manager.loadAll()
         registries.freeze()
+        logger.info(
+            "注册表已冻结 pages=" + registries.pages.size() +
+                "，sidebars=" + registries.sidebars.size() +
+                "，titlebars=" + registries.titleBars.size() +
+                "，titlebarButtons=" + registries.titleBarButtons.size()
+        )
         log("[plugin] loaded ${manager.plugins().size} plugins, pages=${registries.pages.size()} " +
                 "sidebars=${registries.sidebars.size()} titlebars=${registries.titleBars.size()} " +
                 "titlebarButtons=${registries.titleBarButtons.size()}")
+        logger.info("插件加载完成，已注册插件数=${manager.plugins().size}，候选类数=${sources.size}")
         return LoadedPlugins(registries, manager, config, externalLoader)
     }
 
@@ -150,9 +199,13 @@ class PluginLoader(
         disabledPluginIds: Set<String>,
         manager: PluginManager
     ) {
-        val annotation = clazz.getAnnotation(PclPlugin::class.java) ?: return
+        val annotation = clazz.getAnnotation(PclPlugin::class.java) ?: run {
+            logger.trace("类缺少 @PclPlugin 注解，跳过插件注册 className={}", className)
+            return
+        }
         val id = annotation.id.ifBlank { className }
         if (!annotation.enabled || id in disabledPluginIds) {
+            logger.debug("跳过已禁用插件 pluginId={} className={}", id, className)
             log("[plugin] skipped disabled plugin $id ($className)")
             return
         }
@@ -161,6 +214,7 @@ class PluginLoader(
             return
         }
         try {
+            logger.debug("注册插件 pluginId={} className={}", id, className)
             val instance = instantiate(clazz) as Plugin
             val name = annotation.name.ifBlank { id }
             manager.register(
@@ -174,6 +228,7 @@ class PluginLoader(
                 ),
                 source = className
             )
+            logger.info("插件已注册 pluginId=$id name=$name source=$className")
         } catch (t: Throwable) {
             report("failed to register plugin $className: ${t.message}", t)
         }
@@ -188,8 +243,12 @@ class PluginLoader(
     ) {
         try {
             clazz.getAnnotation(PclPage::class.java)?.let { a ->
-                if (!a.enabled || a.plugin in disabledPluginIds) return@let
+                if (!a.enabled || a.plugin in disabledPluginIds) {
+                    logger.debug("跳过已禁用页面 pageId={} plugin={} className={}", a.id, a.plugin, className)
+                    return@let
+                }
                 if (!pluginAllowed(a.plugin, registeredPluginIds)) {
+                    logger.debug("跳过页面 pageId={}：所属插件 '{}' 未加载 className={}", a.id, a.plugin, className)
                     log("[plugin] skipped page ${a.id}: owning plugin '${a.plugin}' is not loaded")
                     return@let
                 }
@@ -201,14 +260,21 @@ class PluginLoader(
                     sidebarWidthDp = a.sidebarWidthDp,
                     isDefault = a.isDefault,
                     iconSvg = instance.iconSvg,
-                    content = { instance.Content() }
+                    titleBarId = a.titleBarId,
+                    topLevel = a.topLevel,
+                    content = { scope -> instance.Content(scope) }
                 )
                 registries.pages.register(page)
+                logger.debug("注册页面 pageId={} title={} className={}", page.id, page.title, className)
             }
 
             clazz.getAnnotation(PclSidebar::class.java)?.let { a ->
-                if (!a.enabled || a.plugin in disabledPluginIds) return@let
+                if (!a.enabled || a.plugin in disabledPluginIds) {
+                    logger.debug("跳过已禁用侧栏 plugin={} className={}", a.plugin, className)
+                    return@let
+                }
                 if (!pluginAllowed(a.plugin, registeredPluginIds)) {
+                    logger.debug("跳过侧栏：所属插件 '{}' 未加载 className={}", a.plugin, className)
                     log("[plugin] skipped sidebar $className: owning plugin '${a.plugin}' is not loaded")
                     return@let
                 }
@@ -219,14 +285,19 @@ class PluginLoader(
                         id = id,
                         pageId = a.pageId,
                         order = a.order,
-                        content = { instance.Content() }
+                        content = { scope -> instance.Content(scope) }
                     )
                 )
+                logger.debug("注册侧栏 sidebarId={} pageId={} className={}", id, a.pageId, className)
             }
 
             clazz.getAnnotation(PclTitleBar::class.java)?.let { a ->
-                if (!a.enabled || a.plugin in disabledPluginIds) return@let
+                if (!a.enabled || a.plugin in disabledPluginIds) {
+                    logger.debug("跳过已禁用标题栏 plugin={} className={}", a.plugin, className)
+                    return@let
+                }
                 if (!pluginAllowed(a.plugin, registeredPluginIds)) {
+                    logger.debug("跳过标题栏：所属插件 '{}' 未加载 className={}", a.plugin, className)
                     log("[plugin] skipped titlebar $className: owning plugin '${a.plugin}' is not loaded")
                     return@let
                 }
@@ -240,11 +311,16 @@ class PluginLoader(
                         content = { scope -> instance.Content(scope) }
                     )
                 )
+                logger.debug("注册标题栏 titleBarId={} className={}", id, className)
             }
 
             clazz.getAnnotation(PclTitleBarButton::class.java)?.let { a ->
-                if (!a.enabled || a.plugin in disabledPluginIds) return@let
+                if (!a.enabled || a.plugin in disabledPluginIds) {
+                    logger.debug("跳过已禁用标题栏按钮 buttonId={} plugin={} className={}", a.id, a.plugin, className)
+                    return@let
+                }
                 if (!pluginAllowed(a.plugin, registeredPluginIds)) {
+                    logger.debug("跳过标题栏按钮 buttonId={}：所属插件 '{}' 未加载 className={}", a.id, a.plugin, className)
                     log("[plugin] skipped titlebar button ${a.id}: owning plugin '${a.plugin}' is not loaded")
                     return@let
                 }
@@ -260,6 +336,7 @@ class PluginLoader(
                         content = { scope -> instance.Content(scope) }
                     )
                 )
+                logger.debug("注册标题栏按钮 buttonId={} titleBarId={} className={}", a.id, a.titleBarId, className)
             }
         } catch (t: Throwable) {
             report("failed to register contributions of $className: ${t.message}", t)
@@ -267,8 +344,11 @@ class PluginLoader(
     }
 
     /** 未指定 plugin 表示核心贡献；指定时必须对应已成功注册的插件。 */
-    private fun pluginAllowed(pluginId: String, registeredPluginIds: Set<String>): Boolean =
-        pluginId.isBlank() || pluginId in registeredPluginIds
+    private fun pluginAllowed(pluginId: String, registeredPluginIds: Set<String>): Boolean {
+        val allowed = pluginId.isBlank() || pluginId in registeredPluginIds
+        logger.trace("检查贡献点归属插件 pluginId={} allowed={}", pluginId, allowed)
+        return allowed
+    }
 
     private inline fun <reified T> instantiateAs(clazz: Class<*>): T? {
         if (!T::class.java.isAssignableFrom(clazz)) {
@@ -280,6 +360,7 @@ class PluginLoader(
 
     private fun instantiate(clazz: Class<*>): Any? {
         return try {
+            logger.trace("实例化贡献点类 className={}", clazz.name)
             val constructor = clazz.getDeclaredConstructor()
             constructor.isAccessible = true
             constructor.newInstance()
@@ -291,6 +372,7 @@ class PluginLoader(
 
     private fun loadClass(source: Source): Class<*>? {
         return try {
+            logger.trace("加载候选类 className={} origin={}", source.className, source.origin)
             Class.forName(source.className, false, source.loader)
         } catch (t: Throwable) {
             report("failed to load class ${source.className} from ${source.origin}: ${t.message}", t)
@@ -299,6 +381,19 @@ class PluginLoader(
     }
 
     private fun report(message: String, cause: Throwable? = null) {
+        if (config.failOnError) {
+            if (cause != null) {
+                logger.error("插件加载失败（failOnError=true，将中断启动）: $message", cause)
+            } else {
+                logger.error("插件加载失败（failOnError=true，将中断启动）: $message")
+            }
+        } else {
+            if (cause != null) {
+                logger.warn("插件加载问题（跳过该项）: $message", cause)
+            } else {
+                logger.warn("插件加载问题（跳过该项）: $message")
+            }
+        }
         log("[plugin-loader] $message")
         if (config.failOnError) {
             throw cause ?: IllegalStateException(message)
@@ -308,10 +403,14 @@ class PluginLoader(
     // ===== 类发现 =====
 
     private fun collectPluginJars(): List<File>? {
+        logger.debug("扫描外部插件目录，目录列表={}", config.pluginDirectories)
         val jars = LinkedHashSet<File>()
         for (dirPath in config.pluginDirectories) {
             val dir = File(dirPath)
-            if (!dir.isDirectory) continue
+            if (!dir.isDirectory) {
+                logger.trace("插件目录不存在或不是目录 path={}", dir.absolutePath)
+                continue
+            }
             try {
                 // 递归扫描：既支持直接放在目录下的 jar，也支持 plugins/<插件名>/xxx.jar 的布局
                 dir.walkTopDown()
@@ -323,12 +422,14 @@ class PluginLoader(
                 report("failed to scan plugin directory ${dir.absolutePath}: ${t.message}", t)
             }
         }
+        logger.debug("外部插件目录扫描完成，jar 数量={}", jars.size)
         return if (jars.isEmpty()) null else jars.toList()
     }
 
     private fun classNamesInJar(jar: File): List<String> {
         val names = ArrayList<String>()
         try {
+            logger.trace("扫描 jar 内的类 path={}", jar.absolutePath)
             JarFile(jar).use { jarFile ->
                 for (entry in jarFile.entries()) {
                     if (!entry.isDirectory) {
@@ -345,10 +446,12 @@ class PluginLoader(
         } catch (t: Throwable) {
             report("failed to scan plugin jar ${jar.absolutePath}: ${t.message}", t)
         }
+        logger.trace("jar 类扫描完成 path={} classCount={}", jar.absolutePath, names.size)
         return names
     }
 
     private fun classNamesOnClasspath(): List<Pair<String, String>> {
+        logger.debug("开始扫描应用 classpath 目录与 jar")
         val result = ArrayList<Pair<String, String>>()
         val entries = LinkedHashSet<File>()
         System.getProperty("java.class.path")
@@ -393,6 +496,7 @@ class PluginLoader(
                 }
             }
         }
+        logger.debug("应用 classpath 扫描完成，类数量={}，条目数量={}", result.size, entries.size)
         return result
     }
 }

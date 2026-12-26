@@ -21,11 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
+
+private val logger: Logger = LogManager.getLogger("Core")
 
 /**
  * PCL 风格开关，整行可点击。
@@ -38,6 +41,7 @@ fun PclSwitch(
     text: String? = null,
     enabled: Boolean = true,
 ) {
+    logger.trace("PclSwitch composed checked={} text={} enabled={}", checked, text, enabled)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
 
@@ -65,7 +69,10 @@ fun PclSwitch(
                 indication = null,
                 enabled = enabled,
                 role = Role.Switch,
-                onValueChange = onCheckedChange
+                onValueChange = { newValue ->
+                    logger.debug("PclSwitch toggled checked={} text={} enabled={}", newValue, text, enabled)
+                    onCheckedChange(newValue)
+                }
             )
             .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically

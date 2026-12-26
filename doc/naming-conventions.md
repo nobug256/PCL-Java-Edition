@@ -60,17 +60,27 @@ class DemoPlugin : Plugin
 
 @PclPage(id = "com.example:page/main", title = "Demo", plugin = "com.example:demo")
 class DemoPage : PageContribution {
-    @Composable override fun Content() = Unit
+    @Composable override fun Content(scope: PageScope) {
+        Text("Demo 页面", color = Color.White)
+    }
 }
 
 @PclSidebar(id = "com.example:sidebar/main", pageId = "com.example:page/main", plugin = "com.example:demo")
 class DemoSidebar : SidebarContribution {
-    @Composable override fun Content() = Unit
+    @Composable override fun Content(scope: PageScope) {
+        Text("Demo 侧边栏", color = Color.White)
+    }
 }
 
 @PclTitleBar(id = "com.example:titlebar/main", isDefault = true, order = -1, plugin = "com.example:demo")
 class DemoTitleBar : TitleBarContribution {
-    @Composable override fun Content(scope: TitleBarScope) = Unit
+    @Composable override fun Content(scope: TitleBarScope) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Text(scope.pageTitle.ifBlank { scope.appTitle }, color = Color.White)
+            Spacer(Modifier.weight(1f))
+            TitleBarButtonGroup(scope, TitleBarButtonPosition.END)
+        }
+    }
 }
 
 @PclTitleBarButton(
@@ -105,6 +115,7 @@ class RefreshButton : IconTitleBarButtonContribution() {
 | 与页面无关的 UI 宿主与标题栏渲染 | `.../org/pcl_je/ui/plugin/host/` |
 | 内置贡献点（页面、侧边栏、标题栏、窗口按钮） | `.../org/pcl_je/ui/plugin/builtin/` |
 | 通用 UI 组件 | `.../org/pcl_je/ui/components/` |
+| 内置 SVG 图标（页面、标题栏按钮、返回箭头等，统一放在 `BuiltinIcons.kt` 的对象 `PclIcons` 中） | `.../org/pcl_je/ui/graphics/` |
 | 页面与侧边栏的 Composable 实现 | `.../org/pcl_je/ui/pages/` |
 | 主题、颜色与渐变 | `.../org/pcl_je/ui/theme/` |
 | JVM 加载器、配置读取与引导入口 | `shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/` |
@@ -126,7 +137,8 @@ Kotlin 官方风格（`kotlin.code.style=official`）：类型 `PascalCase`，�
 | 贡献点实现类 | 功能名 + 种类 + `Contribution`（或功能名 + 控件类型） | `LaunchPageContribution`、`LaunchSidebarContribution`、`DefaultTitleBarContribution`、`MinimizeTitleBarButtonContribution` |
 | 标题栏按钮便捷基类 | 外观类型 + `TitleBarButtonContribution` | `IconTitleBarButtonContribution` |
 | 描述符 | 名称 + `Descriptor` | `PageDescriptor`、`TitleBarButtonDescriptor` |
-| 作用域 | 名称 + `Scope` | `TitleBarScope`、`TitleBarButtonScope` |
+| 作用域 | 名称 + `Scope` | `PageScope`、`TitleBarScope`、`TitleBarButtonScope` |
+| 导航 | 页面路由/会话/导航器 | `PageRoute`、`PageSession`、`PageNavigator`、`DefaultPageNavigator` |
 | 枚举 | 名称本身（成员 `UPPER_SNAKE_CASE`） | `PluginState`、`TitleBarButtonPosition` |
 | 注册表 | 单数 `XxxRegistry`，汇总为 `PclRegistries` | `ContributionRegistry`、`PclRegistries` |
 | 管理器 / 加载器 / 配置 / 启动入口 | 名称 + 角色后缀 | `PluginManager`、`PluginLoader`、`PluginLoadConfig`、`PluginConfigLoader`、`PluginBootstrap` |
@@ -147,12 +159,14 @@ Kotlin 官方风格（`kotlin.code.style=official`）：类型 `PascalCase`，�
 | 布尔属性 / 参数 | `is` / `has` / `enabled` 前缀 | `isDefault`、`isMaximized`、`enabled` |
 | 注解参数 | 与现有 API 保持一致，`camelCase` | `titleBarId`、`tooltip`、`pluginDataDirectory` |
 | 常量与枚举成员 | `UPPER_SNAKE_CASE` | `DEFAULT`、`REGISTERED`、`START`、`END` |
+| 日志名（Log4j `$name`） | 插件日志用插件显示名，宿主 / 核心模块统一为 `Core` | `SimplePlugin`、`Core` |
 
 ## 6. 资源与配置命名
 
 - **Compose 资源**（`shared/src/commonMain/composeResources/drawable/`）：新增文件使用小写英文 kebab-case，建议加用途前缀，如 `icon-launch.svg`、`icon-close.svg`；不要用空格或中文文件名。已有的 `ETL-开始.svg`、`Minimize-2.svg` 等保持原名，避免破坏引用。
 - **插件内置 SVG**：直接写在 `iconSvg` 里时使用合法的 `<svg>…</svg>` 字符串；较长时用 `"""...""".trimIndent()` 或抽为 `PclIcons` 风格的常量对象。
 - **配置文件**：`plugins.json` 字段使用与 `PluginLoadConfig` 属性一致的 camelCase 名称；未知字段会被忽略并记录日志。字段完整含义见 [PluginConfigLoader](plugin/components/PluginConfigLoader.md)。
+- **日志配置**：Log4j 的配置文件固定命名为 `log4j2.xml`；日志格式 `@$name [$class.$functionName:$line $logLevel](yyyy-mm-dd HH:MM:SS'MS) $message` 由 PatternLayout 统一控制，说明见 [Log4jAndErrors](plugin/components/Log4jAndErrors.md#log4j-日志规范)。
 - **插件目录**：默认 `plugins/`（相对进程工作目录）。单个插件多文件时使用 `plugins/<插件名>/` 子目录；jar 文件名用小写 kebab-case，如 `demo-plugin.jar`，避免空格。
 - **插件数据目录**：不要手拼路径，使用 `PluginContext.dataDirectory`。它由 `pluginDataDirectory` + 清理后的插件 ID 生成：除字母、数字、`.`、`-`、`_` 外的字符都会替换为 `_`，例如插件 `com.example:demo` 对应 `plugin-data/com.example_demo`。
 - **外部 jar**：文件名不带版本号后缀时更稳定（如 `demo-plugin.jar`），因为加载器会递归扫描目录内**所有** `.jar`，同时保留旧版本 jar 可能导致重复类或重复插件 ID。
