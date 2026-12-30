@@ -15,6 +15,10 @@
 - 页面栈导航：顶级页面用标题栏 Tab 切换，子页面（详情页）通过 `scope.push(...)` 打开并自带返回箭头；每个页面有独立的作用域与会话状态。
 - 页面可指定自己的标题栏（如内置详情标题栏），默认标题栏/详情标题栏也可以被插件整体替换或复用。
 - 运行期扫描 `plugins/` 目录下的外部 jar 插件，退出时关闭类加载器释放文件句柄。
+- Minecraft 启动器：`getVersionList` 扫描 `versions/`（`<版本名>.json` + `<版本名>.jar` 才算可启动）、`launchMcFromJson` 按版本 JSON 启动（版本隔离、按版本收集 libraries / natives、资源索引 `assetIndex.id`、`inheritsFrom` 合并）。
+- 版本设置：每个版本一份 `versions/<版本名>/settings.json`（内存、Java、窗口、`isolateGameDir` / `gameDir`、附加 JVM / 游戏参数），`loadVersionSettings` / `saveVersionSettings` / `updateVersionSettings` 读写。
+- 自动选择 Java：按版本 JSON 的 `javaVersion.majorVersion` 在 `JAVA_HOME`、`jre/`、PATH 与常见 JDK 目录里挑匹配的 Java。
+- 微软正版登录：设备码流程 → Xbox Live → XSTS → Minecraft 令牌 → 档案，另含离线账号（`offlineUuid`）。
 - 统一日志：Apache Log4j，格式 `@$name [$class.$functionName:$line $logLevel](yyyy-mm-dd HH:MM:SS'MS) $message`（例如 `@SimplePlugin [Main.test:39 INFO](2026-12-26 13:52:05'214) TEST_LOG`）。
 
 ## 环境要求
@@ -65,8 +69,10 @@ macOS / Linux:
 .
 ├─ desktopApp/                              # 桌面端运行与打包配置
 ├─ doc/                                     # 文档：总引导、命名规则、贡献指南
+│  ├─ launcher/                             # 启动器文档：引导、版本与设置、启动入口、微软登录
 │  └─ plugin/                               # 插件文档：引导、教程、每个注解 / 组件一份文档
 ├─ shared/src/commonMain/kotlin/org/pcl_je/
+│  ├─ launcherMc/Launcher.kt                # 启动器：launchMc / launchMcFromJson、getVersionList、版本设置、微软登录、Java 选择
 │  ├─ plugin/                               # 插件核心（与 UI 解耦，纯 Kotlin）
 │  │  ├─ PclAnnotations.kt                  # @PclPlugin / @PclPage / @PclSidebar / @PclTitleBar / @PclTitleBarButton
 │  │  ├─ Contributions.kt                   # 贡献点接口、WindowController、TitleBarScope、TitleBarButtonScope
@@ -90,12 +96,11 @@ macOS / Linux:
 │  │  └─ theme/                             # 颜色与背景渐变
 ├─ shared/src/jvmMain/kotlin/org/pcl_je/
 │  ├─ Main.kt                               # 应用入口：PluginBootstrap.load() + Window + PclApp
-│  ├─ launcherMc/                           # 启动器相关逻辑
 │  └─ plugin/loader/
 │     ├─ PluginConfigLoader.kt              # plugins.json / 系统属性读取配置
 │     ├─ PluginLoader.kt                    # 类路径与插件目录扫描、实例化、注册
 │     └─ PluginBootstrap.kt                 # 一行式入口
-├─ shared/src/jvmTest/kotlin/               # 插件系统测试
+├─ shared/src/jvmTest/kotlin/               # 测试：插件系统、启动器版本扫描 / 设置 / 版本隔离
 └─ gradle/                                  # 版本目录与 Wrapper 配置
 ```
 
@@ -115,6 +120,47 @@ macOS / Linux:
 
 > [!TIP]
 > 用 `id` 标识归属与关联，用 `title` / `tooltip` / `name` 展示给用户。ID 一经发布不要修改；第三方插件的贡献点必须填写 `plugin = "<插件 ID>"`。
+
+## 启动器（启动 Minecraft）
+
+入口在 `shared/src/commonMain/kotlin/org/pcl_je/launcherMc/Launcher.kt`（包 `org.pcl_je.launcherMc`），完整说明见 **[doc/launcher/README.md](doc/launcher/README.md)**。最小示例：
+
+```kotlin
+import org.pcl_je.launcherMc.*
+
+val gameRoot = File("C:/Users/me/AppData/Roaming/.minecraft")
+val versionsDir = File(gameRoot, "versions")
+
+// 1. 扫描可启动版本（versions/<名>/<名>.json + <名>.jar）
+val version = getVersionList(versionsDir).firstOrNull() ?: return
+
+// 2. 改版本设置（写到 versions/<名>/settings.json）
+val settings = updateVersionSettings(versionsDir, version.id) {
+    it.copy(minMemoryMb = 1024, maxMemoryMb = 6144, width = 1280, height = 720)
+}
+
+// 3. 微软正版登录（离线可省略，直接传 playerName）
+val account = loginMicrosoft { code -> println(code.message) }
+
+// 4. 启动（阻塞到游戏退出，返回退出码）
+val exitCode = launchMcFromJson(
+    versionsDir = versionsDir,
+    libDir = File(gameRoot, "libraries"),
+    jsonFile = version.jsonFile,
+    account = account,
+    settings = settings
+)
+```
+
+| 文档 | 内容 |
+| --- | --- |
+| [doc/launcher/README.md](doc/launcher/README.md) | 启动器文档引导：按任务检索、启动流程、设计约束 |
+| [doc/launcher/Versions.md](doc/launcher/Versions.md) | `getVersionList`、可启动判定、版本隔离、`VersionSettings` |
+| [doc/launcher/Launcher.md](doc/launcher/Launcher.md) | `launchMc` / `launchMcFromJson`、Java 选择、版本 JSON 合并、常见问题 |
+| [doc/launcher/MicrosoftAuth.md](doc/launcher/MicrosoftAuth.md) | 微软设备码登录、刷新令牌、XSTS 错误码、离线账号 |
+
+> [!NOTE]
+> `launchMc` / `launchMcFromJson` 和 `loginMicrosoft` 都是阻塞调用，界面里请放到后台线程或协程中执行。正版登录前需要把 `MICROSOFT_CLIENT_ID` 换成自己的 Azure 公共客户端 ID。
 
 ## 插件教程
 
@@ -528,6 +574,7 @@ logger.info("TEST_LOG")
 | [doc/plugin/annotation/README.md](doc/plugin/annotation/README.md) | 注解目录：速查与公共规则，每个注解一篇（`PclPlugin` / `PclPage` / `PclSidebar` / `PclTitleBar` / `PclTitleBarButton`），均带示例与常见问题 |
 | [doc/plugin/components/README.md](doc/plugin/components/README.md) | 组件目录：接口与作用域、描述符、导航（`PageScope` / `PageSession` / `PageNavigator`）、注册表、生命周期、配置、加载器、宿主 UI（含 `DetailTitleBar`）、内置 ID、异常与 Log4j 日志，每个接口配示例 |
 | [doc/plugin/components/Config.md](doc/plugin/components/Config.md) | 通用 JSON 配置：`Config`、`ConfigNode`、`json()` / `toJson()`、嵌套读写、类型转换、持久化与 Log4j 日志 |
+| [doc/launcher/README.md](doc/launcher/README.md) | 启动器文档引导：版本扫描（`getVersionList`）、版本隔离、版本设置（`settings.json`）、启动入口（`launchMc` / `launchMcFromJson`）、Java 自动选择、微软账号登录 |
 | [doc/naming-conventions.md](doc/naming-conventions.md) | 命名规则：插件与贡献点 ID、包/类/文件、成员、资源、配置与数据目录 |
 | [doc/contributing.md](doc/contributing.md) | 贡献指南：开发环境、架构约束、分支与提交、PR 检查清单、新增扩展点流程 |
 
@@ -552,6 +599,7 @@ logger.info("TEST_LOG")
 - [`PluginLoader.kt`](shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/PluginLoader.kt)：JVM 端注解扫描与注册。
 - [`PluginConfigLoader.kt`](shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/PluginConfigLoader.kt)：JSON 配置读取。
 - [`Config.kt`](shared/src/commonMain/kotlin/org/pcl_je/plugin/Config.kt)：通用 JSON 配置文件读写（`Config`、`ConfigNode`、`json()` / `toJson()`）。
+- [`Launcher.kt`](shared/src/commonMain/kotlin/org/pcl_je/launcherMc/Launcher.kt)：Minecraft 启动（`launchMc`、`launchMcFromJson`）、版本扫描与版本设置（`getVersionList`、`VersionSettings`）、微软登录（`loginMicrosoft`）、Java 选择（`resolveJavaExecutable`）。
 - [`PclApp.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/plugin/host/PclApp.kt)：与具体页面无关的主界面宿主。
 - [`DefaultTitleBar.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/plugin/host/DefaultTitleBar.kt)：默认标题栏与按钮分区渲染。
 - [`DetailTitleBar.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/plugin/host/DetailTitleBar.kt)：详情标题栏（返回箭头 + 标题 + 按钮组）。
