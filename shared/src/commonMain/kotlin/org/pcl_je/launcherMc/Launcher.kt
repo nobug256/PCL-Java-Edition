@@ -915,14 +915,27 @@ internal fun parseJavaMajorVersion(version: String): Int? {
     return v.substringBefore('.').substringBefore('-').substringBefore('+').toIntOrNull()
 }
 
-/** 运行 `<exe> -version` 读取主版本号，失败返回 null。 */
-fun probeJavaMajorVersion(javaExecutable: String): Int? {
+/** 探测 `<exe> -version` 的默认超时。 */
+private const val JAVA_PROBE_TIMEOUT_MS: Long = 5_000L
+
+/**
+ * 运行 `<exe> -version` 读取主版本号，失败 / 超时返回 null。
+ *
+ * 必须先等进程结束（带超时）再读输出：反过来先读流会让超时作废——
+ * `readText()` 一直阻塞到管道 EOF，也就是进程退出。
+ */
+fun probeJavaMajorVersion(javaExecutable: String, timeoutMillis: Long = JAVA_PROBE_TIMEOUT_MS): Int? {
     return try {
         val process = ProcessBuilder(javaExecutable, "-version")
             .redirectErrorStream(true)
             .start()
+        if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
+            logger.warn("探测 Java 版本超时，强制结束进程 exe=" + javaExecutable + " timeout=" + timeoutMillis + "ms")
+            process.destroyForcibly()
+            process.waitFor(1, TimeUnit.SECONDS)
+            return null
+        }
         val output = process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        process.waitFor(5, TimeUnit.SECONDS)
         val version = Regex("version \"([^\"]+)\"").find(output)?.groupValues?.getOrNull(1)
         val major = version?.let { parseJavaMajorVersion(it) }
         logger.trace("探测 Java 版本 exe=" + javaExecutable + " version=" + version + " major=" + major)
