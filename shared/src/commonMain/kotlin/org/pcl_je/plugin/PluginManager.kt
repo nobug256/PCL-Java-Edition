@@ -175,10 +175,15 @@ class PluginManager(
     }
 
     companion object {
-        /** 把插件 ID 转成安全的目录名。 */
+        /** 把插件 ID 转成安全的目录名；`.` / `..` 这类纯点名字换成下划线，避免穿越出数据目录。 */
         fun pluginDataDir(root: String, pluginId: String): String {
-            val safe = pluginId.map { if (it.isLetterOrDigit() || it == '.' || it == '-' || it == '_') it else '_' }
+            val sanitized = pluginId.map { if (it.isLetterOrDigit() || it == '.' || it == '-' || it == '_') it else '_' }
                 .joinToString("")
+            val safe = when {
+                sanitized.isEmpty() -> "_"
+                sanitized.all { it == '.' } -> "_".repeat(sanitized.length)
+                else -> sanitized
+            }
             val result = root.trimEnd('/', '\\') + "/" + safe
             logger.trace("PluginManager.pluginDataDir: id={} -> {}", pluginId, result)
             return result
