@@ -1246,7 +1246,7 @@ private fun resolveVersionJson(versionsDir: File, jsonFile: File, depth: Int = 0
     return mergeVersionJson(parent, child)
 }
 
-private fun mergeVersionJson(parent: JsonObject, child: JsonObject): JsonObject {
+internal fun mergeVersionJson(parent: JsonObject, child: JsonObject): JsonObject {
     val merged = parent.deepCopy()
     for ((key, value) in child.entrySet()) {
         when (key) {
@@ -1259,18 +1259,31 @@ private fun mergeVersionJson(parent: JsonObject, child: JsonObject): JsonObject 
     return merged
 }
 
-private fun mergeLibraries(parent: JsonArray?, child: JsonArray?): JsonArray {
-    val byName = LinkedHashMap<String, JsonElement>()
+/**
+ * 库的去重键：`group:artifact[:classifier]`，**不含版本号**。
+ *
+ * 同一个 group:artifact 在父版本与子版本里版本号不同时，子版本应当覆盖父版本；
+ * 若拿完整坐标（含版本号）当键，两条都会被保留，classpath 上就出现同一依赖的两个版本。
+ */
+private fun libraryCoordinateKey(element: JsonElement): String {
+    val name = (element.takeIf { it.isJsonObject }?.asJsonObject)?.str("name") ?: return element.toString()
+    val parts = name.split(":")
+    if (parts.size < 3) return name
+    val classifier = parts.getOrNull(3)?.substringBefore('@')?.takeIf { it.isNotEmpty() }
+    return if (classifier == null) "${parts[0]}:${parts[1]}" else "${parts[0]}:${parts[1]}:$classifier"
+}
+
+internal fun mergeLibraries(parent: JsonArray?, child: JsonArray?): JsonArray {
+    val byCoordinate = LinkedHashMap<String, JsonElement>()
     fun putAll(array: JsonArray?) {
         array?.forEach { el ->
-            val name = (el.takeIf { it.isJsonObject }?.asJsonObject)?.str("name") ?: el.toString()
-            byName[name] = el
+            byCoordinate[libraryCoordinateKey(el)] = el
         }
     }
     putAll(parent)
     putAll(child)
     val result = JsonArray()
-    byName.values.forEach { result.add(it) }
+    byCoordinate.values.forEach { result.add(it) }
     logger.trace("合并 libraries 完成 count=" + result.size())
     return result
 }
