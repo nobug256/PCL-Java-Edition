@@ -325,14 +325,15 @@ private fun readVersionJsonFile(jsonFile: File): JsonObject {
 /**
  * 一个 `versions/` 下的版本文件夹。
  *
- * 可启动的判定：文件夹名即版本 id，且文件夹内同时存在 [id].json 与 [id].jar。
+ * 可启动的判定：文件夹名即版本 id，[id].json 存在且可解析；只有不继承父版本时才要求
+ * 同名 [id].jar（Fabric / NeoForge 等 `inheritsFrom` 版本的客户端 jar 在父版本目录里）。
  */
 data class VersionInfo(
     val id: String,
     val dir: File,
     val jsonFile: File,
     val jarFile: File,
-    /** 是否可启动：json 存在且可解析 + jar 存在。 */
+    /** 是否可启动：json 存在且可解析，且（有同名 jar 或声明了 inheritsFrom）。 */
     val launchable: Boolean,
     val type: String? = null,
     val inheritsFrom: String? = null,
@@ -342,11 +343,18 @@ data class VersionInfo(
     val isolatedGameDir: Boolean = false
 )
 
-/** 判断单个文件夹是否为可启动版本文件夹（需要 xxx.json 与 xxx.jar，xxx = 文件夹名）。 */
+/**
+ * 判断单个文件夹是否为可启动版本文件夹：`<id>.json` 必须存在且可解析；
+ * 只有在版本 JSON 没有 `inheritsFrom` 时才要求同名 `<id>.jar`。
+ */
 fun isLaunchableVersionDir(dir: File): Boolean {
     if (!dir.isDirectory) return false
     val id = dir.name
-    return File(dir, "$id.json").isFile && File(dir, "$id.jar").isFile
+    val jsonFile = File(dir, "$id.json")
+    if (!jsonFile.isFile) return false
+    if (File(dir, "$id.jar").isFile) return true
+    val json = runCatching { readVersionJsonFile(jsonFile) }.getOrNull() ?: return false
+    return !json.str("inheritsFrom").isNullOrBlank()
 }
 
 /** 版本隔离的判定标记：版本文件夹里出现任一，就认为它自己就是游戏目录。 */
@@ -405,7 +413,9 @@ private fun inspectVersionDir(dir: File): VersionInfo {
         }
     }
 
-    val launchable = hasJson && hasJar && jsonReadable
+    // 带 inheritsFrom 的版本（Fabric / NeoForge 等）客户端 jar 在父版本目录里，不要求同名 jar。
+    val jarRequired = inheritsFrom.isNullOrBlank()
+    val launchable = hasJson && jsonReadable && (hasJar || !jarRequired)
     if (launchable) {
         logger.debug(
             "识别到可启动版本 id=" + id + "，type=" + type +
@@ -436,7 +446,7 @@ private fun inspectVersionDir(dir: File): VersionInfo {
 /**
  * 扫描 `versions/` 目录。
  *
- * @param onlyLaunchable 为 true 只返回包含 `<目录名>.json` 与 `<目录名>.jar` 的可启动版本。
+ * @param onlyLaunchable 为 true 只返回可启动版本（见 [isLaunchableVersionDir]）。
  */
 fun getVersionList(versionsDir: File, onlyLaunchable: Boolean = true): List<VersionInfo> {
     if (!versionsDir.isDirectory) {
@@ -905,14 +915,27 @@ internal fun parseJavaMajorVersion(version: String): Int? {
     return v.substringBefore('.').substringBefore('-').substringBefore('+').toIntOrNull()
 }
 
-/** 运行 `<exe> -version` 读取主版本号，失败返回 null。 */
-fun probeJavaMajorVersion(javaExecutable: String): Int? {
+/** 探测 `<exe> -version` 的默认超时。 */
+private const val JAVA_PROBE_TIMEOUT_MS: Long = 5_000L
+
+/**
+ * 运行 `<exe> -version` 读取主版本号，失败 / 超时返回 null。
+ *
+ * 必须先等进程结束（带超时）再读输出：反过来先读流会让超时作废——
+ * `readText()` 一直阻塞到管道 EOF，也就是进程退出。
+ */
+fun probeJavaMajorVersion(javaExecutable: String, timeoutMillis: Long = JAVA_PROBE_TIMEOUT_MS): Int? {
     return try {
         val process = ProcessBuilder(javaExecutable, "-version")
             .redirectErrorStream(true)
             .start()
+        if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
+            logger.warn("探测 Java 版本超时，强制结束进程 exe=" + javaExecutable + " timeout=" + timeoutMillis + "ms")
+            process.destroyForcibly()
+            process.waitFor(1, TimeUnit.SECONDS)
+            return null
+        }
         val output = process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        process.waitFor(5, TimeUnit.SECONDS)
         val version = Regex("version \"([^\"]+)\"").find(output)?.groupValues?.getOrNull(1)
         val major = version?.let { parseJavaMajorVersion(it) }
         logger.trace("探测 Java 版本 exe=" + javaExecutable + " version=" + version + " major=" + major)
@@ -1223,7 +1246,7 @@ private fun resolveVersionJson(versionsDir: File, jsonFile: File, depth: Int = 0
     return mergeVersionJson(parent, child)
 }
 
-private fun mergeVersionJson(parent: JsonObject, child: JsonObject): JsonObject {
+internal fun mergeVersionJson(parent: JsonObject, child: JsonObject): JsonObject {
     val merged = parent.deepCopy()
     for ((key, value) in child.entrySet()) {
         when (key) {
@@ -1236,18 +1259,31 @@ private fun mergeVersionJson(parent: JsonObject, child: JsonObject): JsonObject 
     return merged
 }
 
-private fun mergeLibraries(parent: JsonArray?, child: JsonArray?): JsonArray {
-    val byName = LinkedHashMap<String, JsonElement>()
+/**
+ * 库的去重键：`group:artifact[:classifier]`，**不含版本号**。
+ *
+ * 同一个 group:artifact 在父版本与子版本里版本号不同时，子版本应当覆盖父版本；
+ * 若拿完整坐标（含版本号）当键，两条都会被保留，classpath 上就出现同一依赖的两个版本。
+ */
+private fun libraryCoordinateKey(element: JsonElement): String {
+    val name = (element.takeIf { it.isJsonObject }?.asJsonObject)?.str("name") ?: return element.toString()
+    val parts = name.split(":")
+    if (parts.size < 3) return name
+    val classifier = parts.getOrNull(3)?.substringBefore('@')?.takeIf { it.isNotEmpty() }
+    return if (classifier == null) "${parts[0]}:${parts[1]}" else "${parts[0]}:${parts[1]}:$classifier"
+}
+
+internal fun mergeLibraries(parent: JsonArray?, child: JsonArray?): JsonArray {
+    val byCoordinate = LinkedHashMap<String, JsonElement>()
     fun putAll(array: JsonArray?) {
         array?.forEach { el ->
-            val name = (el.takeIf { it.isJsonObject }?.asJsonObject)?.str("name") ?: el.toString()
-            byName[name] = el
+            byCoordinate[libraryCoordinateKey(el)] = el
         }
     }
     putAll(parent)
     putAll(child)
     val result = JsonArray()
-    byName.values.forEach { result.add(it) }
+    byCoordinate.values.forEach { result.add(it) }
     logger.trace("合并 libraries 完成 count=" + result.size())
     return result
 }

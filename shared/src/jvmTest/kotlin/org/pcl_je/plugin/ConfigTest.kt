@@ -1,6 +1,11 @@
 package org.pcl_je.plugin
 
+import com.google.gson.JsonParser
+import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 import kotlin.test.Test
@@ -132,5 +137,43 @@ class ConfigTest {
         assertTrue(text.contains("\"a3\":124236457"))
         assertTrue(text.contains("\"a4\":12345"))
         assertTrue(text.contains("\"a5\":{\"1\":{\"1\":1}}"))
+    }
+    /**
+     * 回归：临时文件名曾经固定为 <config.json>.tmp，两个 Config 实例（或并发写）会互相踩到：
+     * 后写者覆盖前者的内容，先 mover 的那一方还会让另一方 Files.move 抛 NoSuchFileException。
+     */
+    @Test
+    fun concurrentWritesFromSeparateInstancesDoNotThrowOrLeaveTempFiles() = withTempDir { dir ->
+        val file = dir.resolve("config.json")
+        val threads = 4
+        val writesPerThread = 25
+        val errors = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        val pool = Executors.newFixedThreadPool(threads)
+        try {
+            val start = CountDownLatch(1)
+            val tasks = (0 until threads).map { t ->
+                pool.submit {
+                    start.await()
+                    try {
+                        val config = Config(file)
+                        repeat(writesPerThread) { i -> config["w$t"]["i$i"] = i }
+                    } catch (e: Throwable) {
+                        errors += e
+                    }
+                }
+            }
+            start.countDown()
+            tasks.forEach { it.get(30, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+
+        assertTrue(errors.isEmpty(), "并发写配置时抛异常: " + errors.joinToString { it.toString() })
+        // 落盘结果必须始终是合法 JSON
+        val parsed = JsonParser.parseString(file.toFile().readText(Charsets.UTF_8))
+        assertTrue(parsed.isJsonObject)
+        // 写完后不能留下 .tmp 残骸
+        val leftovers = Files.list(dir).use { s -> s.filter { it.fileName.toString().endsWith(".tmp") }.count() }
+        assertEquals(0L, leftovers, "残留临时文件")
     }
 }

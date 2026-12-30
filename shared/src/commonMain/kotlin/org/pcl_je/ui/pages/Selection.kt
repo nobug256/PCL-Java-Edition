@@ -38,6 +38,15 @@ class Selection : PageContribution {
             Text("正在设置：$instanceName", color = Color.White)
         }
 
-        Button(onClick={ logger.debug("Selection button clicked, navigate to pcl:page/properties"); scope.push("pcl:page/properties") }, text="", width = 60.dp, height = 60.dp)
+        Button(
+            onClick = {
+                logger.debug("Selection button clicked, navigate to pcl:page/properties")
+                // 把实例名透传给设置页，否则 Properties 只会拿到默认值
+                scope.push("pcl:page/properties", mapOf("instance" to instanceName))
+            },
+            text = "",
+            width = 60.dp,
+            height = 60.dp
+        )
     }
 }

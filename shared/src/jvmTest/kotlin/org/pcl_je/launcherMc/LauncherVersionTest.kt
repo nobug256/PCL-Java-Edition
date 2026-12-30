@@ -205,4 +205,36 @@ class LauncherVersionTest {
         assertEquals(3, UUID.fromString(a).version())
         assertNotNull(UUID.fromString(a))
     }
+
+    @Test
+    fun inheritingVersionWithoutOwnJarIsLaunchable() {
+        val root = tempRoot()
+        try {
+            val versionsDir = File(root, "versions")
+            writeVersionJson(makeVersionDir(versionsDir, "1.21.1"), "1.21.1")
+            writeVersionJar(File(versionsDir, "1.21.1"), "1.21.1")
+
+            // Fabric / NeoForge 这类继承版本只有 json，客户端 jar 在父版本目录里
+            val loader = makeVersionDir(versionsDir, "fabric-loader-0.16.14-1.21.1")
+            writeVersionJson(
+                loader,
+                "fabric-loader-0.16.14-1.21.1",
+                """{"id":"fabric-loader-0.16.14-1.21.1","type":"release","inheritsFrom":"1.21.1","mainClass":"net.fabricmc.loader.impl.launch.knot.KnotClient"}"""
+            )
+            assertTrue(isLaunchableVersionDir(loader))
+            assertTrue(getVersion(versionsDir, "fabric-loader-0.16.14-1.21.1")!!.launchable)
+            assertEquals(
+                listOf("1.21.1", "fabric-loader-0.16.14-1.21.1"),
+                getVersionList(versionsDir).map { it.id }
+            )
+
+            // 只有 json、没有 inheritsFrom 的目录仍然不可启动
+            val standalone = makeVersionDir(versionsDir, "standalone")
+            writeVersionJson(standalone, "standalone")
+            assertFalse(isLaunchableVersionDir(standalone))
+            assertFalse(getVersion(versionsDir, "standalone")!!.launchable)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

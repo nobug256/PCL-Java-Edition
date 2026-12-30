@@ -5,7 +5,9 @@ package org.pcl_je.plugin
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import java.math.BigDecimal
+import java.nio.file.AccessDeniedException
 import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -23,6 +25,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import java.io.File
+import java.util.UUID
 import kotlin.io.path.createFile
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
@@ -30,6 +33,9 @@ import org.apache.logging.log4j.Logger
 private val gson : Gson = Gson() // 复用
 private val prettyGson : Gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
 private val logger: Logger = LogManager.getLogger("Core")
+
+private const val MOVE_RETRY_LIMIT = 10
+private const val MOVE_RETRY_DELAY_MS = 20L
 
 fun json(entry: Pair<String, Any?>): JsonObject {
     logger.trace("building JSON object with key: {}", entry.first)
@@ -121,10 +127,16 @@ class Config(val configFile: Path) {
             root = readRootFromDisk()
             logger.info("config loaded: $configFile (${root.size()} root keys)")
         } else {
-            configFile.createFile()
-            root = JsonObject()
-            writeToFile(root)
-            logger.info("config created: $configFile")
+            try {
+                configFile.createFile()
+                root = JsonObject()
+                writeToFile(root)
+                logger.info("config created: $configFile")
+            } catch (_: FileAlreadyExistsException) {
+                // 并发构造时另一个实例抢先建好了文件：按“已存在”处理，别再覆盖它。
+                root = readRootFromDisk()
+                logger.info("config loaded: $configFile (${root.size()} root keys)")
+            }
         }
     }
 
@@ -265,19 +277,45 @@ class Config(val configFile: Path) {
     private fun writeToFile(obj: JsonObject) {
         logger.debug("writing config file: {}", configFile)
         configFile.toAbsolutePath().parent?.createDirectories()
-        val tempFile = configFile.resolveSibling(configFile.fileName.toString() + ".tmp")
-        tempFile.toFile().writeText(prettyGson.toJson(obj), Charsets.UTF_8)
+        // 临时文件名必须唯一：不同 Config 实例（或并发写）共用同一个 .tmp 时，
+        // 后写者会覆盖前者的内容，移动阶段还会找不到文件。
+        val tempFile = configFile.resolveSibling(
+            configFile.fileName.toString() + "." + UUID.randomUUID() + ".tmp"
+        )
         try {
-            Files.move(
-                tempFile,
-                configFile,
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE
-            )
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(tempFile, configFile, StandardCopyOption.REPLACE_EXISTING)
+            tempFile.toFile().writeText(prettyGson.toJson(obj), Charsets.UTF_8)
+            moveIntoPlace(tempFile, configFile)
+        } finally {
+            Files.deleteIfExists(tempFile)
         }
         logger.debug("config file written: {}", configFile)
+    }
+
+    /**
+     * 把临时文件换到目标位置。Windows 上目标文件正被另一个实例读取时，替换会抛
+     * [AccessDeniedException]，短暂重试几次即可。
+     */
+    private fun moveIntoPlace(source: Path, target: Path) {
+        var attempt = 1
+        while (true) {
+            try {
+                try {
+                    Files.move(
+                        source,
+                        target,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(source, target, StandardCopyOption.REPLACE_EXISTING)
+                }
+                return
+            } catch (e: AccessDeniedException) {
+                if (attempt >= MOVE_RETRY_LIMIT) throw e
+                attempt++
+                Thread.sleep(MOVE_RETRY_DELAY_MS)
+            }
+        }
     }
 
     internal fun resolveElement(
