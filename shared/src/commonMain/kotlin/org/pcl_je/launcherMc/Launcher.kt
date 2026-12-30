@@ -40,11 +40,6 @@ const val VERSION_SETTINGS_FILE_NAME: String = "settings.json"
  */
 const val MICROSOFT_CLIENT_ID: String = "REPLACE_WITH_YOUR_AZURE_CLIENT_ID"
 
-
-// ======================================================================
-// 一、底层阻塞式启动
-// ======================================================================
-
 /**
  * 阻塞式启动 Minecraft Java 版。
  */
@@ -265,11 +260,6 @@ fun launchMc(
     return exitCode
 }
 
-
-// ======================================================================
-// 二、版本 JSON 数据模型与平台判断
-// ======================================================================
-
 data class Rule(
     val action: String = "allow",
     val os: OsRule? = null,
@@ -306,10 +296,6 @@ private fun currentArch(): String {
     return normalized
 }
 
-// ======================================================================
-// 三、JSON 小工具
-// ======================================================================
-
 private fun JsonObject.str(key: String): String? =
     get(key)?.takeIf { it.isJsonPrimitive }?.asString
 
@@ -335,10 +321,6 @@ private fun readVersionJsonFile(jsonFile: File): JsonObject {
     }
     return element.asJsonObject
 }
-
-// ======================================================================
-// 四、版本列表扫描（识别可启动文件夹）
-// ======================================================================
 
 /**
  * 一个 `versions/` 下的版本文件夹。
@@ -489,10 +471,6 @@ fun getVersion(versionsDir: File, versionId: String): VersionInfo? {
     return inspectVersionDir(dir)
 }
 
-// ======================================================================
-// 五、版本设置（读写 versions/<id>/settings.json）
-// ======================================================================
-
 /**
  * 单个版本的启动设置，保存为 `versions/<版本名>/settings.json`。
  */
@@ -618,10 +596,6 @@ fun updateVersionSettings(
     }
     return updateVersionSettings(versionDir, transform)
 }
-
-// ======================================================================
-// 六、微软账号登录（设备码流程 → Xbox Live → XSTS → Minecraft）
-// ======================================================================
 
 private const val MSA_DEVICE_CODE_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode"
 private const val MSA_TOKEN_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
@@ -918,17 +892,9 @@ private fun minecraftProfile(mcAccessToken: String): Pair<String, String> {
     return uuid to name
 }
 
-// ======================================================================
-// 七、离线账号辅助
-// ======================================================================
-
 /** 与官方离线 UUID 一致的 v3 UUID（MD5("OfflinePlayer:<name>")）。 */
 fun offlineUuid(playerName: String): String =
     UUID.nameUUIDFromBytes("OfflinePlayer:$playerName".toByteArray(Charsets.UTF_8)).toString()
-
-// ======================================================================
-// 七之二、Java 运行时探测与选择
-// ======================================================================
 
 /** 解析 `java -version` 里的版本号文本（"1.8.0_451" -> 8，"21.0.3" -> 21，"25" -> 25）。 */
 internal fun parseJavaMajorVersion(version: String): Int? {
@@ -1069,10 +1035,6 @@ fun resolveJavaExecutable(
     )
     return fallback.first
 }
-
-// ======================================================================
-// 八、规则匹配 / 库路径 / 参数解析 / natives 解压
-// ======================================================================
 
 private fun ruleMatches(rule: Rule, features: Map<String, Boolean>): Boolean {
     rule.os?.name?.let {
@@ -1243,10 +1205,6 @@ private fun extractNatives(nativesJar: File, nativesDir: File) {
     logger.debug("原生库解压完成 jar={}", nativesJar.absolutePath)
 }
 
-// ======================================================================
-// 九、版本 JSON 继承合并（Forge / Fabric / NeoForge 等）
-// ======================================================================
-
 /**
  * 解析版本 JSON：若含 inheritsFrom，递归合并父版本。
  * 子版本覆盖父版本的同名字段；libraries / arguments 采用「父在前、子在后」拼接。
@@ -1310,10 +1268,6 @@ private fun mergeArguments(parent: JsonObject?, child: JsonObject?): JsonObject 
     return result
 }
 
-// ======================================================================
-// 十、下载辅助
-// ======================================================================
-
 private fun downloadFile(url: String, target: File) {
     val client = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
@@ -1331,10 +1285,6 @@ private fun downloadFile(url: String, target: File) {
     target.parentFile?.mkdirs()
     resp.body().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
 }
-
-// ======================================================================
-// 十一、高层启动入口（读版本 JSON + 版本设置）
-// ======================================================================
 
 /**
  * 读取版本 JSON 并启动 Minecraft。
@@ -1449,7 +1399,7 @@ fun launchMcFromJson(
         ?: "legacy"
     val clientVersion = json.str("clientVersion") ?: id
 
-    // ---------- 1.5 选 Java（按版本 JSON 的 javaVersion.majorVersion）----------
+    // ---------- 2. 选 Java（按版本 JSON 的 javaVersion.majorVersion）----------
     val requiredJavaMajor = json.getAsJsonObject("javaVersion")?.optInt("majorVersion")
     val explicitJava = javaExecutable?.takeIf { it.isNotBlank() }
         ?: javaHome?.let { home -> javaExeInHome(File(home))?.absolutePath }
@@ -1487,7 +1437,7 @@ fun launchMcFromJson(
     )
     logger.trace("版本特性开关 features=" + features)
 
-    // ---------- 2. 遍历 libraries ----------
+    // ---------- 3. 遍历 libraries ----------
     val classpath = LinkedHashSet<File>()
     val nativesJars = LinkedHashSet<File>()
     val libraries = json.get("libraries")?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
@@ -1539,7 +1489,7 @@ fun launchMcFromJson(
             "，nativesJarCount=" + nativesJars.size
     )
 
-    // ---------- 3. 客户端 jar ----------
+    // ---------- 4. 客户端 jar ----------
     val versionFolderName = versionDir.name
     val resolvedClientJar = clientJar
         ?: File(versionDir, "$versionFolderName.jar").takeIf { it.isFile }
@@ -1557,14 +1507,14 @@ fun launchMcFromJson(
         logger.error("客户端 jar 不存在 path=" + resolvedClientJar.absolutePath)
     }
 
-    // ---------- 4. 解压 natives（仅匹配当前架构的）----------
+    // ---------- 5. 解压 natives（仅匹配当前架构的）----------
     nativesDir.mkdirs()
     nativesDir.listFiles()?.forEach { it.deleteRecursively() }
     logger.debug("清理旧 natives 目录完成 path=" + nativesDir.absolutePath)
     for (jar in nativesJars) extractNatives(jar, nativesDir)
     logger.info("natives 解压完成 dir=" + nativesDir.absolutePath + "，jarCount=" + nativesJars.size)
 
-    // ---------- 5. 变量表 ----------
+    // ---------- 6. 变量表 ----------
     val classpathString = classpath.joinToString(File.pathSeparator) { it.absolutePath }
     val vars = mapOf(
         "auth_player_name" to loginName,
@@ -1594,7 +1544,7 @@ fun launchMcFromJson(
         "quickPlayRealms" to quickPlayRealms
     )
 
-    // ---------- 6. 解析参数 ----------
+    // ---------- 7. 解析参数 ----------
     val argsObj = json.getAsJsonObject("arguments")
     val rawJvmArgs = if (argsObj != null) {
         parseArguments(argsObj.getAsJsonArray("jvm")?.toList() ?: emptyList(), features, vars)
@@ -1648,7 +1598,7 @@ fun launchMcFromJson(
     }
     logger.trace("原生库路径参数已归一化 jvmArgs=" + normalizedJvmArgs.size)
 
-    // ---------- 7. logging ----------
+    // ---------- 8. logging ----------
     val loggingArgs = mutableListOf<String>()
     json.getAsJsonObject("logging")?.getAsJsonObject("client")?.let { logging ->
         val argTemplate = logging.str("argument")
@@ -1673,7 +1623,7 @@ fun launchMcFromJson(
     }
     logger.debug("启动日志参数数量=" + loggingArgs.size)
 
-    // ---------- 8. 启动 ----------
+    // ---------- 9. 启动 ----------
     val finalJvmArgs = loggingArgs + normalizedJvmArgs + versionSettings.jvmArgs + extraJvmArgs
     val finalGameArgs = gameArgs + versionSettings.gameArgs + extraGameArgs
     logger.info(
@@ -1706,61 +1656,4 @@ fun launchMcFromJson(
         inheritIO = inheritIO,
         timeout = timeout
     )
-}
-
-// ======================================================================
-// 十二、独立入口示例
-// ======================================================================
-
-fun main() {
-    val gameRoot = File("D:\\Desktop\\.minecraft\\")
-    val versionsDir = File(gameRoot, "versions")
-    println("launcherMc 独立入口启动 gameRoot=" + gameRoot.absolutePath)
-
-    // ---------- 1. 识别可启动版本（xxx.json + xxx.jar）----------
-    val versions = getVersionList(versionsDir)
-    if (versions.isEmpty()) {
-        logger.warn("versions 目录下没有可启动版本 dir=" + versionsDir.absolutePath)
-        println("未找到可启动版本：版本文件夹里需要同时存在 <版本名>.json 与 <版本名>.jar")
-        return
-    }
-    println("可启动版本：" + versions.joinToString { it.id })
-    val version = getVersion(versionsDir, "BC-26.3")?.takeIf { it.launchable } ?: versions.first()
-    println("选定版本 id=" + version.id + "，type=" + version.type + "，inheritsFrom=" + version.inheritsFrom)
-
-    // ---------- 2. 登录（正版登录；注释掉则使用离线账号）----------
-    // val account: MicrosoftAccount? = loginMicrosoft { code -> println(code.message) }
-    val account: MicrosoftAccount? = null
-    val playerName = account?.name ?: "Steve"
-
-    // ---------- 3. 修改版本设置 ----------
-    val settings = updateVersionSettings(versionsDir, version.id) { old ->
-        old.copy(
-            minMemoryMb = 1024,
-            maxMemoryMb = 6144,
-            width = 1280,
-            height = 720
-        )
-    }
-    logger.info("版本设置已更新 id=" + version.id + "，maxMemoryMb=" + settings.maxMemoryMb)
-
-    // ---------- 4. 启动 ----------
-    val exitCode = launchMcFromJson(
-        versionsDir = versionsDir,
-        libDir = File(gameRoot, "libraries"),
-        jsonFile = version.jsonFile,
-        clientJar = version.jarFile,
-        playerName = playerName,
-        uuid = account?.uuid ?: offlineUuid(playerName),
-        accessToken = account?.accessToken ?: "0",
-        account = account,
-        settings = settings,
-        extraJvmArgs = listOf(
-            "-Dfile.encoding=UTF-8",
-            "-Dstdout.encoding=UTF-8",
-            "-Dstderr.encoding=UTF-8"
-        )
-    )
-    logger.info("Minecraft 已退出，退出码=" + exitCode)
-    println("Minecraft 已退出，退出码 = $exitCode")
 }
