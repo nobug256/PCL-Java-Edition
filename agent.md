@@ -68,6 +68,7 @@ Windows 用 `.gradlew.bat`，macOS / Linux 用 `./gradlew`。
 │     │  ├─ PluginLoadConfig.kt         # 加载配置数据类
 │     │  ├─ Config.kt                   # 通用 JSON 配置读写（Config / ConfigNode）
 │     │  └─ Logger.kt                   # 已弃用的 PluginLogger（仅兼容保留）
+│     ├─ launcherMc/Launcher.kt          # 启动器：launchMc / launchMcFromJson、getVersionList、版本设置、微软登录、Java 选择
 │     └─ ui/
 │        ├─ plugin/host/                # UI 宿主（只读注册表）：PclApp、DefaultTitleBar、DetailTitleBar、IconTitleBarButtonContribution
 │        ├─ plugin/builtin/             # 内置插件 pcl:builtin 的注解贡献：BuiltinPages、BuiltinTitleBar
@@ -78,13 +79,12 @@ Windows 用 `.gradlew.bat`，macOS / Linux 用 `./gradlew`。
 │  ├─ src/commonMain/composeResources/  # Compose 资源（drawable/*.svg）
 │  ├─ src/jvmMain/kotlin/org/pcl_je/
 │  │  ├─ Main.kt                        # 入口：PluginBootstrap.load() + Window + PclApp
-│  │  ├─ launcherMc/Launcher.kt         # Minecraft 启动逻辑（阻塞式 launchMc）
 │  │  └─ plugin/loader/
 │  │     ├─ PluginBootstrap.kt          # 一行式入口
 │  │     ├─ PluginLoader.kt             # 类路径 / jar 扫描、实例化、注册、LoadedPlugins
 │  │     └─ PluginConfigLoader.kt       # plugins.json 查找与解析
 │  └─ src/jvmTest/kotlin/               # 测试与 fixture（pcltest.fixture）
-├─ doc/                                 # 文档：总引导、命名规则、贡献指南、插件专题
+├─ doc/                                 # 文档：总引导、命名规则、贡献指南、启动器专题、插件专题
 ├─ gradle/                              # 版本目录（libs.versions.toml）与 Wrapper
 ├─ README.md                            # 用户向说明 + 插件系统概览
 └─ agent.md                             # 本文件
@@ -245,10 +245,14 @@ Windows 用 `.gradlew.bat`，macOS / Linux 用 `./gradlew`。
 | `doc/plugin/tutorial.md` | 从零写外部 jar 插件（四类贡献点、子页面导航、配置、打包、排查） |
 | `doc/plugin/annotation/*.md` | 每个注解一篇：`PclPlugin` / `PclPage` / `PclSidebar` / `PclTitleBar` / `PclTitleBarButton` |
 | `doc/plugin/components/*.md` | 接口、描述符、导航、注册表、生命周期、配置、加载器、宿主 UI、内置 ID、**Log4j 日志与异常**（`Log4jAndErrors.md`） |
+| `doc/launcher/README.md` | 启动器文档引导、按任务检索、启动流程、设计约束 |
+| `doc/launcher/Versions.md` | `getVersionList` / 可启动判定 / 版本隔离 / `VersionSettings`（`settings.json`） |
+| `doc/launcher/Launcher.md` | `launchMc` / `launchMcFromJson` / Java 选择 / 版本 JSON 合并 / 参数与常见问题 |
+| `doc/launcher/MicrosoftAuth.md` | 微软设备码登录、刷新令牌、XSTS 错误码、离线账号 |
 
 维护约定：
 
-- 面向使用者写 `README.md` 与 `tutorial.md`；精确签名按条目拆到 `doc/plugin/annotation/` 与 `doc/plugin/components/`。
+- 面向使用者写 `README.md` 与 `tutorial.md`；精确签名按条目拆到 `doc/plugin/annotation/`、`doc/plugin/components/` 与 `doc/launcher/`。
 - 新增注解 / 组件文档要登记到对应目录的 `README.md` 与 `doc/README.md` 的索引与目录树。
 - 使用 GitHub Flavored Markdown，提醒块用 `> [!NOTE]` / `[!TIP]` / `[!IMPORTANT]` / `[!WARNING]` / `[!CAUTION]`；文档间用相对链接；代码块标语言。
 - 日志相关文档已经统一为 Log4j 规范，并指向 `doc/plugin/components/Log4jAndErrors.md`；改日志格式时同步更新：`README.md`、`doc/plugin/components/Log4jAndErrors.md`、`PluginManager.md`、`PluginLoader.md`、`PluginConfigLoader.md`、`tutorial.md`、`contributing.md`、`naming-conventions.md`、`Navigation.md`。
@@ -275,7 +279,7 @@ Windows 用 `.gradlew.bat`，macOS / Linux 用 `./gradlew`。
 | `shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/PluginBootstrap.kt` | `PluginBootstrap.load(configPath, config, rootClassLoader, log)` |
 | `shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/PluginLoader.kt` | 扫描、实例化、注册、`LoadedPlugins`（`registries` / `manager` / `config` / `plugins` / `close()`） |
 | `shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/PluginConfigLoader.kt` | `load` / `parse` / `parseFile`、`PROPERTY_KEY = "pcl.plugins.config"`、`DEFAULT_FILE_NAME = "plugins.json"` |
-| `shared/src/jvmMain/kotlin/org/pcl_je/launcherMc/Launcher.kt` | `launchMc(...)`：阻塞式启动 Minecraft Java 版（JVM 参数、classpath、认证、quickPlay 等） |
+| `shared/src/commonMain/kotlin/org/pcl_je/launcherMc/Launcher.kt` | `launchMc(...)` 阻塞式启动、`launchMcFromJson(...)` 读版本 JSON + 版本设置启动、`getVersionList` 扫描 `versions/`（需 `<名>.json` + `<名>.jar`）、`load/save/updateVersionSettings`（`versions/<名>/settings.json`）、`loginMicrosoft` / `refreshMicrosoftAccount` 微软设备码登录、`resolveJavaExecutable` 按 `javaVersion.majorVersion` 选 Java；文档见 `doc/launcher/` |
 | `shared/src/commonMain/kotlin/org/pcl_je/plugin/PluginManager.kt` | 生命周期、`pluginDataDir` 清洗规则 |
 | `shared/src/commonMain/kotlin/org/pcl_je/plugin/Config.kt` | 通用 JSON 配置：`Config` / `ConfigNode` / `json()` / `toJson()`，自动保存与 Log4j 日志 |
 | `shared/src/commonMain/kotlin/org/pcl_je/plugin/PclRegistries.kt` | 注册表、`defaultPage/defaultTitleBar/titleBarFor/topLevelPages` |

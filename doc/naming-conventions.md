@@ -119,7 +119,9 @@ class RefreshButton : IconTitleBarButtonContribution() {
 | 页面与侧边栏的 Composable 实现 | `.../org/pcl_je/ui/pages/` |
 | 主题、颜色与渐变 | `.../org/pcl_je/ui/theme/` |
 | JVM 加载器、配置读取与引导入口 | `shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/` |
+| 启动器（版本扫描、版本设置、启动入口、微软登录、Java 选择） | `shared/src/commonMain/kotlin/org/pcl_je/launcherMc/` |
 | 加载器 / 配置测试 | `shared/src/jvmTest/kotlin/org/pcl_je/plugin/loader/` |
+| 启动器测试 | `shared/src/jvmTest/kotlin/org/pcl_je/launcherMc/` |
 | 测试用插件 fixture | `shared/src/jvmTest/kotlin/pcltest/fixture/` |
 
 - 新包名统一全小写，不使用下划线或驼峰（现有 `org.pcl_je`、`org.pcl_je.launcherMc` 保持不动）；子包按领域命名，如 `plugin.loader`、`plugin.builtin`、`plugin.host`。

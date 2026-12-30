@@ -50,7 +50,8 @@ shared/src/commonMain/kotlin/org/pcl_je/
 ├─ ui/plugin/host/         宿主：PclApp 只读 PclRegistries；默认标题栏渲染；图标按钮基类
 ├─ ui/plugin/builtin/      内置插件：用注解把内置页面、侧边栏、标题栏、窗口按钮接入
 ├─ ui/pages/               具体页面的 Composable（只被 builtin 引用）
-└─ ui/components/ theme/   通用组件、颜色与主题
+├─ ui/components/ theme/   通用组件、颜色与主题
+└─ launcherMc/             启动器：版本扫描、版本设置、启动入口、微软登录、Java 选择（直接用 JVM API）
 
 shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/    JVM 加载器：扫描、实例化、注册、配置读取
 ```
@@ -125,6 +126,7 @@ shared/src/jvmMain/kotlin/org/pcl_je/plugin/loader/    JVM 加载器：扫描、
 | --- | --- |
 | 新功能、用户可见行为 | `README.md` 的「当前功能」与相关章节 |
 | 新增/修改插件 API、配置字段、加载流程 | `README.md`、[组件目录](plugin/components/README.md) 下的对应文档 |
+| 新增/修改启动器 API、版本设置字段、启动流程、微软登录 | `README.md`、[启动器文档引导](launcher/README.md) 下的对应文档（`Versions.md` / `Launcher.md` / `MicrosoftAuth.md`） |
 | 新注解 / 注解参数变更 | 在 `doc/plugin/annotation/` 下新增同名 `.md`（或更新已有文档）并登记到 [注解目录](plugin/annotation/README.md) |
 | 新扩展点、新 ID 种类 | [命名规则](naming-conventions.md)、[组件目录](plugin/components/README.md) 与 [注解目录](plugin/annotation/README.md) |
 | 新教程、完整示例 | [插件教程](plugin/tutorial.md) 或 `doc/` 下新文件，并登记到 [doc/README.md](README.md) 与 [插件文档引导](plugin/README.md) |
