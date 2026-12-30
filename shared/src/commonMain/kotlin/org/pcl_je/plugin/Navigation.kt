@@ -5,6 +5,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import java.util.concurrent.atomic.AtomicLong
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
 
@@ -32,12 +33,13 @@ data class PageRoute(
     }
 
     companion object {
-        private var counter = 0L
+        /** 计数器是全局唯一 ID 的来源，必须原子自增：并发构造路由时不能撞号。 */
+        private val counter = AtomicLong(0)
 
         private fun newInstanceId(): String {
-            counter += 1
-            logger.trace("PageRoute.newInstanceId -> page-{}", counter)
-            return "page-$counter"
+            val id = counter.incrementAndGet()
+            logger.trace("PageRoute.newInstanceId -> page-{}", id)
+            return "page-$id"
         }
     }
 }
