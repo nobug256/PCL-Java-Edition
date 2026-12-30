@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  与 README.md「统一日志」/ doc/plugin/components/Log4jAndErrors.md 的格式一致：
+  @$name [$class.$functionName:$line $logLevel](yyyy-mm-dd HH:MM:SS'MS) $message
+-->
+<Configuration status="WARN">
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout charset="UTF-8"
+                           pattern="@%c [%C{1}.%M:%L %p](%d{yyyy-MM-dd HH:mm:ss}'%d{SSS}) %m%n"/>
+        </Console>
+    </Appenders>
+    <Loggers>
+        <Root level="info">
+            <AppenderRef ref="Console"/>
+        </Root>
+    </Loggers>
+</Configuration>
