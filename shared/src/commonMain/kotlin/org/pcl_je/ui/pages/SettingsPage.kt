@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
 import org.pcl_je.ui.components.Button
+import org.pcl_je.ui.components.CollapsibleRippleBox
 import org.pcl_je.ui.components.ControlTypeLabel
 import org.pcl_je.ui.components.PclCheckBox
 import org.pcl_je.ui.components.PclControlPalette
@@ -52,6 +54,8 @@ import org.pcl_je.ui.components.PclTextField
 import org.pcl_je.ui.components.PclTime
 import org.pcl_je.ui.components.PclTimePicker
 import org.pcl_je.ui.components.RippleBox
+import org.pcl_je.ui.components.RippleListItem
+import org.pcl_je.ui.components.ScrollBox
 import org.pcl_je.ui.components.SimpleListItem
 import org.pcl_je.ui.functions.lighten
 import org.pcl_je.ui.theme.longMaoBlue
@@ -143,6 +147,20 @@ fun test2() {
     var dateValue by remember { mutableStateOf(PclDate(2026, 12, 23)) }
     var timeValue by remember { mutableStateOf(PclTime(15, 30)) }
     var progress by remember { mutableStateOf(0.65f) }
+    var collapsibleExpanded by remember { mutableStateOf(true) }
+    var collapsedSelected by remember { mutableStateOf(0) }
+    var scrollSelected by remember { mutableStateOf(0) }
+    val versionItems = remember {
+        listOf(
+            "26.1-s" to "26.1  Fabric 0.18.5",
+            "1.21 Sky isn't Limit" to "1.21.8  Fabric 0.19.3",
+            "BMTNII" to "1.21.1  NeoForge 21.1.268",
+            "鞘翅飞机" to "1.20.1  Fabric 0.16.14",
+            "1.21.4" to "1.21.4  Fabric 0.16.10",
+            "1.20.6" to "1.20.6  NeoForge 21.0.167",
+            "1.19.4" to "1.19.4  Forge 45.4.0"
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -218,6 +236,36 @@ fun test2() {
                             placeholder = "请选择版本"
                         )
                     }
+
+                    ShowcaseCard(title = "可折叠容器") {
+                        ControlTypeLabel("点击标题栏切换展开 / 折叠")
+                        CollapsibleRippleBox(
+                            title = "收藏夹 (${versionItems.take(4).size})",
+                            modifier = Modifier.fillMaxWidth(),
+                            initiallyExpanded = true,
+                            onExpandedChange = {
+                                logger.debug("SettingsPage collapsible changed: {}", it)
+                                collapsibleExpanded = it
+                            }
+                        ) {
+                            versionItems.take(4).forEachIndexed { index, [title, subtitle] ->
+                                RippleListItem(
+                                    title = title,
+                                    subtitle = subtitle,
+                                    selected = collapsedSelected == index,
+                                    onClick = {
+                                        logger.debug("SettingsPage collapsible item clicked: {}", title)
+                                        collapsedSelected = index
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    leading = { ShowcaseVersionIcon() }
+                                )
+                            }
+                        }
+                        ControlTypeLabel(
+                            "当前状态：${if (collapsibleExpanded) "展开" else "折叠"}，选中：${versionItems[collapsedSelected].first}"
+                        )
+                    }
                 }
 
                 Column(
@@ -267,6 +315,39 @@ fun test2() {
                             },
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
+
+                    ShowcaseCard(title = "滚动容器") {
+                        ControlTypeLabel("自定义滚动条 · 滚轮 / 悬停 / 拖拽")
+                        ScrollBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(176.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(PclControlPalette.field)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                versionItems.forEachIndexed { index, [title, subtitle] ->
+                                    RippleListItem(
+                                        title = title,
+                                        subtitle = subtitle,
+                                        selected = scrollSelected == index,
+                                        onClick = {
+                                            logger.debug("SettingsPage scroll item clicked: {}", title)
+                                            scrollSelected = index
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        leading = { ShowcaseVersionIcon() }
+                                    )
+                                }
+                            }
+                        }
+                        ControlTypeLabel("滚动选中：${versionItems[scrollSelected].first}")
                     }
 
                     ShowcaseCard(title = "进度条") {
@@ -367,6 +448,16 @@ fun SettingsDialogHost() {
                 borderHoverColor = PclControlPalette.accent
             )
         }
+    )
+}
+
+@Composable
+private fun ShowcaseVersionIcon() {
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(PclControlPalette.accent.copy(alpha = 0.35f))
     )
 }
 

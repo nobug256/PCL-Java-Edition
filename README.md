@@ -70,6 +70,7 @@ macOS / Linux:
 ├─ desktopApp/                              # 桌面端运行与打包配置
 ├─ doc/                                     # 文档：总引导、命名规则、贡献指南
 │  ├─ launcher/                             # 启动器文档：引导、版本与设置、启动入口、微软登录
+│  ├─ ui/                                   # 通用 Compose UI 组件文档：引导 + 每个组件一篇
 │  └─ plugin/                               # 插件文档：引导、教程、每个注解 / 组件一份文档
 ├─ shared/src/commonMain/kotlin/org/pcl_je/
 │  ├─ launcherMc/Launcher.kt                # 启动器：launchMc / launchMcFromJson、getVersionList、版本设置、微软登录、Java 选择
@@ -574,6 +575,7 @@ logger.info("TEST_LOG")
 | [doc/plugin/annotation/README.md](doc/plugin/annotation/README.md) | 注解目录：速查与公共规则，每个注解一篇（`PclPlugin` / `PclPage` / `PclSidebar` / `PclTitleBar` / `PclTitleBarButton`），均带示例与常见问题 |
 | [doc/plugin/components/README.md](doc/plugin/components/README.md) | 组件目录：接口与作用域、描述符、导航（`PageScope` / `PageSession` / `PageNavigator`）、注册表、生命周期、配置、加载器、宿主 UI（含 `DetailTitleBar`）、内置 ID、异常与 Log4j 日志，每个接口配示例 |
 | [doc/plugin/components/Config.md](doc/plugin/components/Config.md) | 通用 JSON 配置：`Config`、`ConfigNode`、`json()` / `toJson()`、嵌套读写、类型转换、持久化与 Log4j 日志 |
+| [doc/ui/README.md](doc/ui/README.md) | UI 组件文档引导：全部通用 Compose 组件（按钮、水波纹、滚动、输入、选择器、弹窗等）的职责速查、参数、行为与示例 |
 | [doc/launcher/README.md](doc/launcher/README.md) | 启动器文档引导：版本扫描（`getVersionList`）、版本隔离、版本设置（`settings.json`）、启动入口（`launchMc` / `launchMcFromJson`）、Java 自动选择、微软账号登录 |
 | [doc/naming-conventions.md](doc/naming-conventions.md) | 命名规则：插件与贡献点 ID、包/类/文件、成员、资源、配置与数据目录 |
 | [doc/contributing.md](doc/contributing.md) | 贡献指南：开发环境、架构约束、分支与提交、PR 检查清单、新增扩展点流程 |
@@ -606,8 +608,12 @@ logger.info("TEST_LOG")
 - [`BuiltinPages.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/plugin/builtin/BuiltinPages.kt) / [`BuiltinTitleBar.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/plugin/builtin/BuiltinTitleBar.kt)：内置贡献点。
 - [`Theme.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/theme/Theme.kt)：颜色常量与 `backgroundBrush`。
 - [`SvgPainter.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/graphics/SvgPainter.kt)：把 SVG 字符串渲染为 Compose `Painter`。
-- [`Button.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/Button.kt)：带可选图标、悬停与按压效果的自定义按钮。
-- [`RippleBox.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/RippleBox.kt)：负责悬停/按压反馈和边框动画的基础容器。
+- [`PclControlTokens.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclControlTokens.kt)：控件配色与形状 token（`PclControlPalette`、模块内 `PclControlShape`）。详见 [PclControlTokens 文档](doc/ui/components/PclControlTokens.md)。
+- [`Button.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/Button.kt)：带可选 SVG 图标、文字悬停变色与边框动画的自定义按钮。参数与示例见 [Button 文档](doc/ui/components/Button.md)。
+- [`RippleBox.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/RippleBox.kt)：负责悬停/按压反馈和边框动画的基础容器。详见 [RippleBox 文档](doc/ui/components/RippleBox.md)。
+- [`RippleListItem.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/RippleListItem.kt) / [`SimpleListItem.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/SimpleListItem.kt)：双行列表项（图标 + 标题 + 副标题）与带选中指示条动画的简洁列表项。详见 [RippleListItem 文档](doc/ui/components/RippleListItem.md) / [SimpleListItem 文档](doc/ui/components/SimpleListItem.md)。
 - [`CollapsibleRippleBox.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/CollapsibleRippleBox.kt)：可折叠的 `RippleBox`，支持自定义标题、左右箭头位置、箭头旋转与内容展开动画。参数与示例见 [CollapsibleRippleBox 文档](doc/ui/components/CollapsibleRippleBox.md)。
 - [`ScrollBox.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/ScrollBox.kt)：带自定义滚动条的垂直滚动容器，支持悬停/按压颜色反馈、自动渐显/渐隐与状态重置。参数与示例见 [ScrollBox 文档](doc/ui/components/ScrollBox.md)。
+- [`PclTextField.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclTextField.kt)、[`PclCheckBox.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclCheckBox.kt)、[`PclSwitch.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclSwitch.kt)、[`PclRadioButton.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclRadioButton.kt)、[`PclSlider.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclSlider.kt)、[`PclProgressBar.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclProgressBar.kt)：输入框、复选/开关、单选按钮组、滑块与进度条。各组件文档见 [UI 组件文档索引](doc/ui/README.md)。
+- [`PclDropdown.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclDropdown.kt)、[`PclPickerField.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclPickerField.kt)、[`PclDialog.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclDialog.kt)、[`PclDatePicker.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclDatePicker.kt)、[`PclTimePicker.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/PclTimePicker.kt)：下拉选择框、选择器触发器（internal）、弹窗、日历式日期选择器与时间选择器。各组件文档见 [UI 组件文档索引](doc/ui/README.md)。
 - `ui/pages/`：各页面的 Composable，当前均为占位实现；现在只由内置插件引用。

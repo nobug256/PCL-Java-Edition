@@ -1,20 +1,24 @@
 package org.pcl_je.ui.pages
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
+import org.pcl_je.launcherMc.getVersionList
+import org.pcl_je.plugin.Config
 import org.pcl_je.plugin.PageContribution
 import org.pcl_je.plugin.PageScope
 import org.pcl_je.plugin.PclPage
-import org.pcl_je.ui.components.Button
+import org.pcl_je.ui.components.SimpleListItem
+import java.io.File
 
+private var select by mutableStateOf("test1")
 private val logger: Logger = LogManager.getLogger("Core")
 
 @PclPage(
@@ -34,19 +38,37 @@ class Selection : PageContribution {
         val instanceName = scope.arg("instance", "实例选择")
         logger.debug("Selection page content composing, pageId=pcl:page/selection, instance={}", instanceName)
 
-        Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text("正在设置：$instanceName", color = Color.White)
+        Column (modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 10.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                val config: Config = Config(".PCL_JE/config.json")
+
+                val list: ArrayList<ItemIndex> = arrayListOf()
+
+                if (! config["minecraft_version_folder"].exists) {
+                    config["minecraft_version_folder"] = ".minecraft/versions/"
+                }
+
+                if (! config["select_version_id"].exists) {
+                    config["select_version_id"] = ""
+                }
+
+                val versionList = getVersionList(File(config["minecraft_version_folder"].toStr))
+
+                for (i in versionList) {
+                    list.add(ItemIndex(i.id, {config["select_version_id"] = i.id}))
+                }
+
+                for (i in list) {
+                    SimpleListItem(i.action_, i.text_, selected = (i.text_ == config["select_version_id"].toStr), modifier = Modifier.fillMaxWidth().height(100.dp))
+                }
+
+            }
         }
 
-        Button(
-            onClick = {
-                logger.debug("Selection button clicked, navigate to pcl:page/properties")
-                // 把实例名透传给设置页，否则 Properties 只会拿到默认值
-                scope.push("pcl:page/properties", mapOf("instance" to instanceName))
-            },
-            text = "",
-            width = 60.dp,
-            height = 60.dp
-        )
     }
 }
