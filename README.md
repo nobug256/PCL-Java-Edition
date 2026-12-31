@@ -608,4 +608,5 @@ logger.info("TEST_LOG")
 - [`SvgPainter.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/graphics/SvgPainter.kt)：把 SVG 字符串渲染为 Compose `Painter`。
 - [`Button.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/Button.kt)：带可选图标、悬停与按压效果的自定义按钮。
 - [`RippleBox.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/RippleBox.kt)：负责悬停/按压反馈和边框动画的基础容器。
+- [`CollapsibleRippleBox.kt`](shared/src/commonMain/kotlin/org/pcl_je/ui/components/CollapsibleRippleBox.kt)：可折叠的 `RippleBox`，支持自定义标题、左右箭头位置、箭头旋转与内容展开动画。参数与示例见 [CollapsibleRippleBox 文档](doc/ui/components/CollapsibleRippleBox.md)。
 - `ui/pages/`：各页面的 Composable，当前均为占位实现；现在只由内置插件引用。
